@@ -1,14 +1,193 @@
 
-from utils.validator import validate_target
-import dns.resolver
-import dns.reversename
-import re
-import ipaddress
-import requests
-import dns.resolver
-from pathlib import Path
-from urllib.parse import urlparse, parse_qs, unquote
-from bs4 import BeautifulSoup
+# ==========================================================
+# ENUMRECON - ENVIRONMENT AND REQUIREMENTS CHECK
+# ==========================================================
+global shutil, subprocess, Path
+def environment_check():
+
+    import sys
+    import shutil
+    import subprocess
+    import importlib.util
+    from pathlib import Path
+
+    BASE_DIR = Path(__file__).resolve().parent
+
+    print("\n" + "=" * 60)
+    print("          ENUMRECON - SYSTEM REQUIREMENTS CHECK")
+    print("=" * 60)
+
+    # ------------------------------------------------------
+    # 1. PYTHON LIBRARY CHECK
+    # ------------------------------------------------------
+
+    print("\n[+] Checking Python Libraries")
+    print("-" * 50)
+
+    required_libraries = {
+        "dns": "dnspython",
+        "requests": "requests",
+        "bs4": "beautifulsoup4"
+    }
+
+    missing_libraries = []
+
+    for import_name, package_name in required_libraries.items():
+
+        if importlib.util.find_spec(import_name) is not None:
+            print(f"[+] {package_name}: Installed")
+        else:
+            print(f"[!] {package_name}: Missing")
+            missing_libraries.append(package_name)
+
+    if missing_libraries:
+
+        print("\n[!] Missing Python libraries detected.")
+
+        choice = input("[?] Install missing libraries? (y/n): ").strip().lower()
+
+        if choice != "y":
+            print("[!] Installation skipped.")
+            return False
+
+        try:
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pip",
+                    "install",
+                    *missing_libraries
+                ],
+                check=True
+            )
+
+            print("\n[+] Library installation completed.")
+
+        except subprocess.CalledProcessError:
+            print("\n[!] Library installation failed.")
+            return False
+
+        # Verify installation
+        for import_name in required_libraries:
+
+            if importlib.util.find_spec(import_name) is None:
+                print(f"[!] {import_name}: Installation verification failed.")
+                return False
+
+        print("[+] All required libraries are ready.")
+
+    # ------------------------------------------------------
+    # 2. REQUIRED FILE CHECK
+    # ------------------------------------------------------
+
+    print("\n[+] Checking Required Project Files")
+    print("-" * 50)
+
+    required_files = {
+        "Subdomain Wordlist": BASE_DIR / "subdomains.txt",
+        "Web Enumeration Wordlist": BASE_DIR / "web_wordlist.txt"
+    }
+
+    for file_name, file_path in required_files.items():
+
+        if file_path.is_file():
+            print(f"[+] {file_name}: Found")
+            print(f"    Location: {file_path}")
+        else:
+            print(f"[!] {file_name}: Missing")
+            print(f"    Expected: {file_path}")
+            return False
+
+    # ------------------------------------------------------
+    # 3. EXTERNAL TOOL CHECK
+    # ------------------------------------------------------
+
+    print("\n[+] Checking External Tools")
+    print("-" * 50)
+
+    nmap_path = shutil.which("nmap")
+
+    if nmap_path:
+        print("[+] Nmap: Installed")
+        print(f"    Location: {nmap_path}")
+    else:
+        print("[!] Nmap: Not found")
+        print("[!] Please install Nmap before running EnumRecon.")
+        return False
+
+    # ------------------------------------------------------
+    # 4. IMPORT REQUIRED LIBRARIES
+    # ------------------------------------------------------
+
+    print("\n[+] Loading Required Libraries")
+    print("-" * 50)
+
+    try:
+
+        global dns, requests, ipaddress, re, os, ssl
+        global socket, time, ET, BeautifulSoup
+        global urlparse, parse_qs, unquote
+        global urljoin, urlunparse, datetime
+
+
+        import dns
+        import dns.resolver
+        import dns.reversename
+        import dns.query
+        import dns.zone
+        import dns.flags
+        import dns.rdatatype
+
+        import requests
+        import ipaddress
+        import re
+        import os
+        import ssl
+        import socket
+        import time
+        import xml.etree.ElementTree as ET
+
+        from urllib.parse import (
+            urlparse,
+            parse_qs,
+            unquote,
+            urljoin,
+            urlunparse
+        )
+
+        from bs4 import BeautifulSoup
+        from datetime import datetime
+
+        print("[+] All required libraries loaded successfully.")
+
+    except Exception as error:
+
+        print(f"\n[!] Library loading failed: {error}")
+        return False
+
+    # ------------------------------------------------------
+    # 5. FINAL STATUS
+    # ------------------------------------------------------
+
+    print("\n" + "=" * 60)
+    print("          ENVIRONMENT CHECK SUMMARY")
+    print("=" * 60)
+
+    print("[OK] Python Libraries")
+    print("[OK] Required Project Files")
+    print("[OK] External Tools")
+    print("[OK] Library Imports")
+
+    print("\n[+] All environment checks passed!")
+    print("[+] EnumRecon is ready to start.")
+    print("=" * 60)
+
+    return True
+
+
+
+
 
 
 class DNSEnum:
@@ -629,44 +808,53 @@ class DNSEnum:
         return results
 
 
-
     def run_all(self):
 
         print("\n" + "=" * 60)
-        print("          ENUMRECON - COMPLETE DNS ENUMERATION")
+        print("       ENUMRECON - COMPLETE DNS ENUMERATION")
         print("=" * 60)
 
         print(f"\n[+] Target: {self.target}")
-        print("[+] Starting all DNS enumeration tasks...\n")
 
         results = {}
 
-        tasks = [
-            ("DNS Records", self.dns_records),
-            ("Nameserver Enumeration", self.nameserver_enum),
-            ("Reverse DNS", self.reverse_dns),
-            ("Zone Transfer", self.zone_transfer),
-            ("DNSSEC Analysis", self.dnssec_analysis)
-        ]
+        # Determine whether target is an IP or domain.
+        try:
+            ipaddress.ip_address(self.target)
+            target_type = "IP"
+
+        except ValueError:
+            target_type = "DOMAIN"
+
+        if target_type == "IP":
+
+            tasks = [
+                ("Reverse DNS", self.reverse_dns)
+            ]
+
+        else:
+
+            tasks = [
+                ("DNS Records", self.dns_records),
+                ("Nameserver Enumeration", self.nameserver_enum),
+                ("Zone Transfer", self.zone_transfer),
+                ("DNSSEC Analysis", self.dnssec_analysis)
+            ]
 
         for task_name, task_function in tasks:
 
             print(f"\n[*] Running: {task_name}")
 
             try:
-
-                task_result = task_function()
-
-                results[task_name] = task_result
-
+                results[task_name] = task_function()
                 print(f"[+] {task_name} completed.")
 
-            except Exception as e:
+            except Exception as error:
 
-                print(f"[!] {task_name} failed: {e}")
+                print(f"[!] {task_name} failed: {error}")
 
                 results[task_name] = {
-                    "error": str(e)
+                    "error": str(error)
                 }
 
         print("\n" + "=" * 60)
@@ -675,21 +863,21 @@ class DNSEnum:
 
         for task_name, task_result in results.items():
 
-            if isinstance(task_result, dict) and "error" in task_result:
-                status = "FAILED"
-            else:
-                status = "COMPLETED"
+            status = (
+                "FAILED"
+                if isinstance(task_result, dict) and "error" in task_result
+                else "COMPLETED"
+            )
 
             print(f"[+] {task_name}: {status}")
 
-        print("\n[+] Complete DNS Enumeration Finished.")
+        print("\n[+] DNS Enumeration Finished.")
         print("=" * 60)
 
         return results
 
-    pass
 
-
+    
 
 class SubdomainEnum:
 
@@ -1236,7 +1424,1579 @@ class SubdomainEnum:
 
 
 
+class NmapScanner:
 
+    def __init__(self, target):
+
+        self.target = target.strip()
+
+        # Extract hostname if URL is supplied
+        if "://" in self.target:
+            self.target = urlparse(self.target).hostname or ""
+
+        self.target = self.target.rstrip(".").lower()
+
+        # Validate target and identify IP version
+        try:
+            ip = ipaddress.ip_address(self.target)
+            self.ip_version = ip.version
+
+        except ValueError:
+
+            self.ip_version = None
+
+            domain_pattern = (
+                r"^(?=.{1,253}$)"
+                r"(?:[a-zA-Z0-9]"
+                r"(?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+"
+                r"[a-zA-Z]{2,63}$"
+            )
+
+            if not re.match(domain_pattern, self.target):
+                raise ValueError("Invalid domain or IP address.")
+
+        self.open_ports = {}
+        self.services = {}
+        self.scan_results = {}
+
+    # --------------------------------------------------
+    # HELPER: NMAP COMMAND
+    # --------------------------------------------------
+
+    def _command(self, arguments):
+
+        command = ["nmap"]
+
+        if self.ip_version == 6:
+            command.append("-6")
+
+        command.extend(arguments)
+        command.extend(["-oX", "-", self.target])
+
+        return command
+
+    # --------------------------------------------------
+    # HELPER: PARSE NMAP XML
+    # --------------------------------------------------
+
+    def _parse_xml(self, xml_output):
+
+        results = {
+            "target": self.target,
+            "hosts": [],
+            "error": None
+        }
+
+        try:
+
+            root = ET.fromstring(xml_output)
+
+            for host in root.findall("host"):
+
+                host_data = {
+                    "addresses": [],
+                    "hostnames": [],
+                    "status": None,
+                    "ports": [],
+                    "os": []
+                }
+
+                status = host.find("status")
+
+                if status is not None:
+                    host_data["status"] = status.get("state")
+
+                for address in host.findall("address"):
+
+                    host_data["addresses"].append({
+                        "address": address.get("addr"),
+                        "type": address.get("addrtype")
+                    })
+
+                hostnames = host.find("hostnames")
+
+                if hostnames is not None:
+
+                    for hostname in hostnames.findall("hostname"):
+
+                        host_data["hostnames"].append(
+                            hostname.get("name")
+                        )
+
+                ports = host.find("ports")
+
+                if ports is not None:
+
+                    for port in ports.findall("port"):
+
+                        state = port.find("state")
+                        service = port.find("service")
+
+                        port_data = {
+                            "port": int(port.get("portid")),
+                            "protocol": port.get("protocol"),
+                            "state": state.get("state") if state is not None else "unknown",
+                            "reason": state.get("reason") if state is not None else None,
+                            "service": {},
+                            "scripts": []
+                        }
+
+                        if service is not None:
+
+                            port_data["service"] = {
+                                "name": service.get("name"),
+                                "product": service.get("product"),
+                                "version": service.get("version"),
+                                "extra_info": service.get("extrainfo"),
+                                "tunnel": service.get("tunnel")
+                            }
+
+                        for script in port.findall("script"):
+
+                            port_data["scripts"].append({
+                                "id": script.get("id"),
+                                "output": script.get("output")
+                            })
+
+                        host_data["ports"].append(port_data)
+
+                os_element = host.find("os")
+
+                if os_element is not None:
+
+                    for match in os_element.findall("osmatch"):
+
+                        host_data["os"].append({
+                            "name": match.get("name"),
+                            "accuracy": match.get("accuracy")
+                        })
+
+                results["hosts"].append(host_data)
+
+            return results
+
+        except ET.ParseError as e:
+
+            results["error"] = f"XML parsing error: {e}"
+            return results
+
+    # --------------------------------------------------
+    # HELPER: EXECUTE NMAP
+    # --------------------------------------------------
+
+    def _run_nmap(self, scan_name, arguments, timeout=600):
+
+        print(f"\n[*] Starting {scan_name}")
+        print("-" * 55)
+
+        if not shutil.which("nmap"):
+
+            print("[!] Nmap is not installed or not in PATH.")
+
+            return {
+                "target": self.target,
+                "error": "Nmap not found.",
+                "hosts": []
+            }
+
+        command = self._command(arguments)
+
+        print(f"[+] Target: {self.target}")
+        print(f"[+] Command: {' '.join(command)}")
+
+        try:
+
+            process = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False
+            )
+
+            results = self._parse_xml(process.stdout)
+
+            if process.returncode != 0:
+
+                results["error"] = (
+                    process.stderr.strip()
+                    or f"Nmap exited with code {process.returncode}"
+                )
+
+            if results["error"]:
+                print(f"[!] {results['error']}")
+
+            self._display_results(results)
+
+            return results
+
+        except subprocess.TimeoutExpired:
+
+            print("[!] Scan timed out.")
+
+            return {
+                "target": self.target,
+                "error": "Scan timed out.",
+                "hosts": []
+            }
+
+        except OSError as e:
+
+            print(f"[!] Execution error: {e}")
+
+            return {
+                "target": self.target,
+                "error": str(e),
+                "hosts": []
+            }
+
+    # --------------------------------------------------
+    # HELPER: DISPLAY RESULTS
+    # --------------------------------------------------
+
+    def _display_results(self, results):
+
+        for host in results.get("hosts", []):
+
+            print(f"\n[+] Host Status: {host['status']}")
+
+            for address in host["addresses"]:
+                print(
+                    f"[+] Address: {address['address']} "
+                    f"({address['type']})"
+                )
+
+            for hostname in host["hostnames"]:
+                print(f"[+] Hostname: {hostname}")
+
+            for port in host["ports"]:
+
+                service = port["service"]
+
+                print(
+                    f"\n[+] {port['port']}/{port['protocol']} "
+                    f"- {port['state']}"
+                )
+
+                print(
+                    f"    Service: {service.get('name') or 'Unknown'}"
+                )
+
+                if service.get("product"):
+                    print(f"    Product: {service['product']}")
+
+                if service.get("version"):
+                    print(f"    Version: {service['version']}")
+
+                if service.get("extra_info"):
+                    print(f"    Extra: {service['extra_info']}")
+
+                for script in port["scripts"]:
+
+                    print(f"    NSE: {script['id']}")
+                    print(f"    Output: {script['output']}")
+
+            for os_info in host["os"]:
+
+                print(
+                    f"[+] OS: {os_info['name']} "
+                    f"({os_info['accuracy']}% accuracy)"
+                )
+
+    # --------------------------------------------------
+    # 1. CHECK NMAP INSTALLATION
+    # --------------------------------------------------
+
+    def check_nmap(self):
+
+        print("\n[*] Checking Nmap Installation")
+
+        nmap_path = shutil.which("nmap")
+
+        if not nmap_path:
+
+            print("[!] Nmap is not installed.")
+            return False
+
+        try:
+
+            result = subprocess.run(
+                ["nmap", "--version"],
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+
+            print("[+] Nmap is installed.")
+            print(result.stdout.splitlines()[0])
+            print(f"[+] Location: {nmap_path}")
+
+            return True
+
+        except (OSError, subprocess.TimeoutExpired) as e:
+
+            print(f"[!] Nmap check failed: {e}")
+            return False
+
+    # --------------------------------------------------
+    # 2. COMMON PORT SCAN
+    # --------------------------------------------------
+
+    def common_ports(self):
+
+        results = self._run_nmap(
+            "Common Port Scan",
+            [
+                "-sT",
+                "--top-ports", "1000",
+                "-T3",
+                "--reason"
+            ]
+        )
+
+        self.scan_results["common_ports"] = results
+
+        self._collect_open_ports(results)
+
+        return results
+
+    # --------------------------------------------------
+    # 3. FULL TCP PORT SCAN
+    # --------------------------------------------------
+
+    def full_port_scan(self):
+
+        print("\n[!] Full TCP scan may take considerable time.")
+
+        results = self._run_nmap(
+            "Full TCP Port Scan",
+            [
+                "-sT",
+                "-p-",
+                "--open",
+                "-T3",
+                "--reason"
+            ],
+            timeout=1800
+        )
+
+        self.scan_results["full_port_scan"] = results
+
+        self._collect_open_ports(results)
+
+        return results
+
+    # --------------------------------------------------
+    # 4. SERVICE AND VERSION DETECTION
+    # --------------------------------------------------
+
+    def service_detection(self):
+
+        results = self._run_nmap(
+            "Service and Version Detection",
+            [
+                "-sT",
+                "-sV",
+                "--version-light",
+                "--top-ports", "1000",
+                "-T3",
+                "--reason"
+            ],
+            timeout=900
+        )
+
+        self.scan_results["service_detection"] = results
+
+        for host in results.get("hosts", []):
+
+            for port in host["ports"]:
+
+                if port["state"] != "open":
+                    continue
+
+                key = (
+                    f"{port['port']}/"
+                    f"{port['protocol']}"
+                )
+
+                self.services[key] = port["service"]
+
+        self._collect_open_ports(results)
+
+        return results
+
+    # --------------------------------------------------
+    # 5. OPERATING SYSTEM DETECTION
+    # --------------------------------------------------
+
+    def os_detection(self):
+
+        results = self._run_nmap(
+            "Operating System Detection",
+            [
+                "-O",
+                "--osscan-limit",
+                "-T3"
+            ],
+            timeout=300
+        )
+
+        self.scan_results["os_detection"] = results
+
+        return results
+
+    # --------------------------------------------------
+    # 6. SELECTED INFORMATIONAL NSE SCRIPTS
+    # --------------------------------------------------
+
+    def script_scan(self):
+
+        scripts = (
+            "banner,"
+            "http-title,"
+            "http-server-header,"
+            "ssh-hostkey,"
+            "ssl-cert,"
+            "ftp-syst,"
+            "smtp-commands"
+        )
+
+        results = self._run_nmap(
+            "Selected NSE Enumeration",
+            [
+                "-sT",
+                "-sV",
+                "--top-ports", "1000",
+                "--script", scripts,
+                "-T3"
+            ],
+            timeout=900
+        )
+
+        self.scan_results["script_scan"] = results
+
+        return results
+
+    # --------------------------------------------------
+    # HELPER: COLLECT OPEN PORTS
+    # --------------------------------------------------
+
+    def _collect_open_ports(self, results):
+
+        for host in results.get("hosts", []):
+
+            for port in host["ports"]:
+
+                if port["state"] == "open":
+
+                    key = (
+                        f"{port['port']}/"
+                        f"{port['protocol']}"
+                    )
+
+                    self.open_ports[key] = port
+
+    # --------------------------------------------------
+    # 7. PORT ANALYSIS
+    # --------------------------------------------------
+
+    def port_analysis(self):
+
+        print("\n" + "=" * 60)
+        print("                 PORT ANALYSIS")
+        print("=" * 60)
+
+        if not self.open_ports:
+
+            print("[-] No open ports collected.")
+            return {}
+
+        categories = {
+            "Web": [80, 443, 8080, 8443],
+            "Remote Access": [22, 23, 3389, 5900],
+            "File Transfer": [20, 21, 69, 445],
+            "Mail": [25, 110, 143, 465, 587, 993, 995],
+            "Database": [1433, 1521, 3306, 5432, 6379, 27017],
+            "DNS": [53],
+            "Other": []
+        }
+
+        analysis = {
+            category: [] for category in categories
+        }
+
+        for key, data in self.open_ports.items():
+
+            port_number = data["port"]
+
+            assigned = False
+
+            for category, ports in categories.items():
+
+                if category == "Other":
+                    continue
+
+                if port_number in ports:
+
+                    analysis[category].append(key)
+                    assigned = True
+                    break
+
+            if not assigned:
+                analysis["Other"].append(key)
+
+        for category, ports in analysis.items():
+
+            if ports:
+
+                print(f"\n[+] {category} Ports")
+
+                for port in ports:
+                    print(f"    {port}")
+
+        print("\n" + "=" * 60)
+
+        return analysis
+
+    # --------------------------------------------------
+    # 8. COMPLETE SCAN WORKFLOW
+    # --------------------------------------------------
+
+    def scan_all(self, include_full_port_scan=False):
+
+        print("\n" + "=" * 60)
+        print("          ENUMRECON - NMAP SCANNER")
+        print("=" * 60)
+
+        if not self.check_nmap():
+
+            print("[!] Cannot continue without Nmap.")
+            return {}
+
+        results = {}
+
+        tasks = [
+            ("Common Ports", self.common_ports),
+            ("Service Detection", self.service_detection),
+            ("OS Detection", self.os_detection),
+            ("NSE Enumeration", self.script_scan)
+        ]
+
+        if include_full_port_scan:
+
+            tasks.insert(
+                1,
+                ("Full Port Scan", self.full_port_scan)
+            )
+
+        for name, function in tasks:
+
+            print(f"\n[*] Executing: {name}")
+
+            try:
+
+                results[name] = function()
+
+            except Exception as e:
+
+                print(f"[!] {name} failed: {e}")
+
+                results[name] = {
+                    "error": str(e)
+                }
+
+        results["port_analysis"] = self.port_analysis()
+
+        results["open_ports"] = self.open_ports
+        results["services"] = self.services
+
+        print("\n" + "=" * 60)
+        print("[+] Nmap Scanning Completed")
+        print(f"[+] Unique Open Ports: {len(self.open_ports)}")
+        print(f"[+] Identified Services: {len(self.services)}")
+        print("=" * 60)
+
+        return results
+
+    # --------------------------------------------------
+    # 9. MAIN ENTRY POINT
+    # --------------------------------------------------
+
+    def run_all(self, include_full_port_scan=False):
+
+        return self.scan_all(
+            include_full_port_scan=include_full_port_scan
+        )
+
+
+
+class WebEnum:
+
+    def __init__(self, target, wordlist_path=None):
+
+        self.target = target.strip()
+        self.base_url = None
+        self.session = requests.Session()
+
+        self.session.headers.update({
+            "User-Agent": "EnumRecon/1.0 (Authorized Security Assessment)"
+        })
+
+        self.timeout = 8
+        self.max_pages = 10
+
+        # Automatically load wordlist from this module's directory.
+        # A custom path can be provided later.
+        if wordlist_path:
+            self.wordlist_path = Path(wordlist_path)
+        else:
+            self.wordlist_path = (
+                Path(__file__).resolve().parent / "web_wordlist.txt"
+            )
+
+        self.results = {}
+
+        self.visited_urls = set()
+        self.discovered_urls = set()
+        self.discovered_forms = []
+        self.discovered_parameters = set()
+        self.javascript_files = set()
+
+    # --------------------------------------------------
+    # URL NORMALIZATION
+    # --------------------------------------------------
+
+    def _normalize_target(self):
+
+        target = self.target.strip()
+
+        if not re.match(r"^https?://", target, re.IGNORECASE):
+            target = "https://" + target
+
+        parsed = urlparse(target)
+
+        if not parsed.hostname:
+            raise ValueError("Invalid website target.")
+
+        hostname = parsed.hostname
+
+        # Reject non-HTTP URL schemes.
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError("Only HTTP and HTTPS targets are supported.")
+
+        # Validate IP addresses if the target is an IP.
+        try:
+            ipaddress.ip_address(hostname)
+        except ValueError:
+            pass
+
+        return urlunparse((
+            parsed.scheme,
+            parsed.netloc,
+            parsed.path.rstrip("/"),
+            "",
+            "",
+            ""
+        ))
+
+    # --------------------------------------------------
+    # HTTP REQUEST HELPER
+    # --------------------------------------------------
+
+    def _request(self, url, method="GET"):
+
+        try:
+
+            response = self.session.request(
+                method=method,
+                url=url,
+                timeout=self.timeout,
+                allow_redirects=True,
+                verify=True
+            )
+
+            return response
+
+        except requests.exceptions.RequestException as error:
+
+            print(f"[!] Request failed: {url}")
+            print(f"    Reason: {error}")
+
+            return None
+
+    # --------------------------------------------------
+    # 1. CHECK WEB ACCESS
+    # --------------------------------------------------
+
+    def check_web_access(self):
+
+        print("\n[+] Checking website availability...")
+
+        original_url = self._normalize_target()
+
+        parsed = urlparse(original_url)
+
+        # Try the supplied scheme first.
+        # If it fails, try the alternative scheme.
+        schemes = [parsed.scheme]
+
+        alternative = "http" if parsed.scheme == "https" else "https"
+        schemes.append(alternative)
+
+        for scheme in schemes:
+
+            candidate = urlunparse((
+                scheme,
+                parsed.netloc,
+                parsed.path,
+                "",
+                "",
+                ""
+            ))
+
+            response = self._request(candidate)
+
+            if response is not None:
+
+                self.base_url = (
+                    f"{scheme}://{parsed.netloc}"
+                )
+
+                result = {
+                    "url": candidate,
+                    "final_url": response.url,
+                    "status_code": response.status_code,
+                    "status": "Reachable",
+                    "https": response.url.startswith("https://"),
+                    "server": response.headers.get("Server", "Not disclosed")
+                }
+
+                print(f"[+] Website reachable: {response.url}")
+                print(f"[+] HTTP Status: {response.status_code}")
+
+                self.results["web_access"] = result
+
+                return result
+
+        result = {
+            "status": "Unreachable",
+            "error": "Unable to connect using HTTP or HTTPS."
+        }
+
+        self.results["web_access"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 2. HTTP HEADER ENUMERATION
+    # --------------------------------------------------
+
+    def get_http_headers(self):
+
+        print("\n[+] Collecting HTTP headers...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        response = self._request(self.base_url)
+
+        if response is None:
+            return {}
+
+        headers = dict(response.headers)
+
+        result = {
+            "url": response.url,
+            "headers": headers,
+            "server": headers.get("Server"),
+            "powered_by": headers.get("X-Powered-By"),
+            "content_type": headers.get("Content-Type"),
+            "status_code": response.status_code
+        }
+
+        for name, value in headers.items():
+            print(f"{name}: {value}")
+
+        self.results["http_headers"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 3. TECHNOLOGY DETECTION
+    # --------------------------------------------------
+
+    def technology_detection(self):
+
+        print("\n[+] Detecting web technologies...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        response = self._request(self.base_url)
+
+        if response is None:
+            return {}
+
+        technologies = set()
+
+        headers = response.headers
+        html = response.text.lower()
+
+        # Web server
+        server = headers.get("Server")
+
+        if server:
+            technologies.add(server)
+
+        # Programming language indicators
+        powered_by = headers.get("X-Powered-By")
+
+        if powered_by:
+            technologies.add(powered_by)
+
+        # CMS detection
+        cms_patterns = {
+            "WordPress": ["wp-content", "wp-includes"],
+            "Joomla": ["content=\"joomla", "/media/system/js/"],
+            "Drupal": ["drupal.settings", "/sites/default/files/"],
+            "Shopify": ["cdn.shopify.com", "shopify.theme"]
+        }
+
+        for cms, patterns in cms_patterns.items():
+
+            if any(pattern in html for pattern in patterns):
+                technologies.add(cms)
+
+        # Framework indicators
+        framework_patterns = {
+            "React": ["react", "__react"],
+            "Angular": ["ng-version", "angular"],
+            "Vue.js": ["data-v-", "__vue"],
+            "Next.js": ["_next/static"],
+            "Laravel": ["laravel_session"]
+        }
+
+        for framework, patterns in framework_patterns.items():
+
+            if any(pattern in html for pattern in patterns):
+                technologies.add(framework)
+
+        # Common JavaScript libraries
+        libraries = {
+            "jQuery": ["jquery"],
+            "Bootstrap": ["bootstrap"],
+            "Tailwind CSS": ["tailwind"]
+        }
+
+        for library, patterns in libraries.items():
+
+            if any(pattern in html for pattern in patterns):
+                technologies.add(library)
+
+        result = {
+            "url": response.url,
+            "technologies": sorted(technologies)
+        }
+
+        for technology in sorted(technologies):
+            print(f"[+] Detected: {technology}")
+
+        self.results["technologies"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 4. SECURITY HEADER ANALYSIS
+    # --------------------------------------------------
+
+    def security_headers(self):
+
+        print("\n[+] Checking security headers...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        response = self._request(self.base_url)
+
+        if response is None:
+            return {}
+
+        headers = response.headers
+
+        security_headers_list = {
+            "Strict-Transport-Security": "HSTS",
+            "Content-Security-Policy": "CSP",
+            "X-Frame-Options": "Clickjacking protection",
+            "X-Content-Type-Options": "MIME sniffing protection",
+            "Referrer-Policy": "Referrer protection",
+            "Permissions-Policy": "Browser permissions policy"
+        }
+
+        findings = {}
+
+        for header, description in security_headers_list.items():
+
+            value = headers.get(header)
+
+            findings[header] = {
+                "description": description,
+                "present": value is not None,
+                "value": value
+            }
+
+            if value:
+                print(f"[+] {header}: {value}")
+            else:
+                print(f"[-] Missing: {header}")
+
+        result = {
+            "url": response.url,
+            "headers": findings
+        }
+
+        self.results["security_headers"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 5. ROBOTS.TXT AND SITEMAP ENUMERATION
+    # --------------------------------------------------
+
+    def robots_sitemap(self):
+
+        print("\n[+] Checking robots.txt and sitemap.xml...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        paths = [
+            "/robots.txt",
+            "/sitemap.xml"
+        ]
+
+        findings = {}
+
+        for path in paths:
+
+            url = urljoin(self.base_url + "/", path.lstrip("/"))
+
+            response = self._request(url)
+
+            if response is None:
+                findings[path] = {
+                    "found": False
+                }
+                continue
+
+            if response.status_code != 200:
+
+                findings[path] = {
+                    "found": False,
+                    "status_code": response.status_code
+                }
+
+                continue
+
+            findings[path] = {
+                "found": True,
+                "status_code": response.status_code,
+                "content": response.text[:10000]
+            }
+
+            print(f"[+] Found: {url}")
+
+            if path == "/robots.txt":
+
+                for line in response.text.splitlines():
+
+                    line = line.strip()
+
+                    if line.lower().startswith(
+                        ("disallow:", "allow:", "sitemap:")
+                    ):
+                        print(f"    {line}")
+
+            elif path == "/sitemap.xml":
+
+                try:
+
+                    root = ET.fromstring(response.content)
+
+                    sitemap_urls = []
+
+                    for element in root.iter():
+
+                        if element.tag.endswith("loc") and element.text:
+                            sitemap_urls.append(element.text.strip())
+
+                    findings[path]["urls"] = sitemap_urls
+
+                    for sitemap_url in sitemap_urls:
+                        self.discovered_urls.add(sitemap_url)
+
+                except ET.ParseError:
+
+                    findings[path]["parse_error"] = True
+
+        self.results["robots_sitemap"] = findings
+
+        return findings
+
+    # --------------------------------------------------
+    # 6. LINK, FORM AND PARAMETER COLLECTION
+    # --------------------------------------------------
+
+    def crawl_links(self):
+
+        print("\n[+] Crawling website links...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        base_hostname = urlparse(self.base_url).hostname
+
+        queue = [self.base_url]
+
+        self.visited_urls.clear()
+        self.discovered_urls.clear()
+        self.discovered_forms.clear()
+        self.discovered_parameters.clear()
+        self.javascript_files.clear()
+
+        while queue and len(self.visited_urls) < self.max_pages:
+
+            current_url = queue.pop(0)
+
+            if current_url in self.visited_urls:
+                continue
+
+            self.visited_urls.add(current_url)
+
+            response = self._request(current_url)
+
+            if response is None:
+                continue
+
+            if response.status_code >= 400:
+                continue
+
+            final_url = response.url
+
+            # Do not crawl external websites.
+            if urlparse(final_url).hostname != base_hostname:
+                continue
+
+            soup = BeautifulSoup(response.text, "html.parser")
+
+            # Extract links
+            for tag in soup.find_all("a", href=True):
+
+                link = urljoin(final_url, tag["href"])
+
+                parsed = urlparse(link)
+
+                if parsed.hostname != base_hostname:
+                    continue
+
+                clean_url = urlunparse((
+                    parsed.scheme,
+                    parsed.netloc,
+                    parsed.path,
+                    parsed.params,
+                    parsed.query,
+                    ""
+                ))
+
+                self.discovered_urls.add(clean_url)
+
+                # Extract query parameters
+                parameters = parse_qs(parsed.query)
+
+                for parameter in parameters:
+                    self.discovered_parameters.add(parameter)
+
+                if clean_url not in self.visited_urls:
+                    if clean_url not in queue:
+                        queue.append(clean_url)
+
+            # Extract forms
+            for form in soup.find_all("form"):
+
+                action = urljoin(
+                    final_url,
+                    form.get("action", "")
+                )
+
+                form_data = {
+                    "page": final_url,
+                    "action": action,
+                    "method": form.get("method", "GET").upper(),
+                    "inputs": []
+                }
+
+                for field in form.find_all(["input", "textarea", "select"]):
+
+                    name = field.get("name")
+
+                    if name:
+                        form_data["inputs"].append({
+                            "name": name,
+                            "type": field.get("type", field.name)
+                        })
+
+                self.discovered_forms.append(form_data)
+
+            # Extract JavaScript files
+            for script in soup.find_all("script", src=True):
+
+                js_url = urljoin(final_url, script["src"])
+
+                if urlparse(js_url).hostname == base_hostname:
+                    self.javascript_files.add(js_url)
+
+            time.sleep(0.2)
+
+        result = {
+            "visited_pages": sorted(self.visited_urls),
+            "discovered_urls": sorted(self.discovered_urls),
+            "forms": self.discovered_forms,
+            "parameters": sorted(self.discovered_parameters),
+            "javascript_files": sorted(self.javascript_files)
+        }
+
+        print(f"[+] Pages visited: {len(self.visited_urls)}")
+        print(f"[+] URLs discovered: {len(self.discovered_urls)}")
+        print(f"[+] Forms discovered: {len(self.discovered_forms)}")
+        print(f"[+] Parameters discovered: {len(self.discovered_parameters)}")
+        print(f"[+] JavaScript files: {len(self.javascript_files)}")
+
+        self.results["crawl"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 7. DIRECTORY AND FILE ENUMERATION
+    # --------------------------------------------------
+
+    def directory_enum(self):
+
+        print("\n[+] Starting directory enumeration...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        if not self.wordlist_path.exists():
+
+            print("[!] Wordlist file not found.")
+            print(f"[!] Expected: {self.wordlist_path}")
+
+            return {
+                "error": "Wordlist file not found.",
+                "wordlist": str(self.wordlist_path)
+            }
+
+        findings = []
+
+        with open(
+            self.wordlist_path,
+            "r",
+            encoding="utf-8",
+            errors="ignore"
+        ) as wordlist:
+
+            for line in wordlist:
+
+                path = line.strip()
+
+                if not path or path.startswith("#"):
+                    continue
+
+                path = path.lstrip("/")
+
+                url = urljoin(self.base_url + "/", path)
+
+                response = self._request(url)
+
+                if response is None:
+                    continue
+
+                if response.status_code in (200, 204, 301, 302, 307, 308, 401, 403):
+                    
+                    finding = {
+                        "path": "/" + path,
+                        "url": response.url,
+                        "status_code": response.status_code,
+                        "content_length": len(response.content),
+                        "content_type": response.headers.get("Content-Type")
+                    }
+
+                    findings.append(finding)
+
+                    print(
+                        f"[+] {response.status_code} "
+                        f"{finding['path']}"
+                    )
+
+                time.sleep(0.2)
+
+        result = {
+            "wordlist": str(self.wordlist_path),
+            "total_found": len(findings),
+            "findings": findings
+        }
+
+        self.results["directory_enum"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 8. SSL/TLS CERTIFICATE ANALYSIS
+    # --------------------------------------------------
+
+    def ssl_analysis(self):
+
+        print("\n[+] Performing SSL/TLS certificate analysis...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        parsed = urlparse(self.base_url)
+
+        if parsed.scheme != "https":
+
+            result = {
+                "status": "HTTPS not available"
+            }
+
+            self.results["ssl_analysis"] = result
+
+            return result
+
+        hostname = parsed.hostname
+        port = parsed.port or 443
+
+        try:
+
+            context = ssl.create_default_context()
+
+            with socket.create_connection(
+                (hostname, port),
+                timeout=self.timeout
+            ) as connection:
+
+                with context.wrap_socket(
+                    connection,
+                    server_hostname=hostname
+                ) as tls_connection:
+
+                    certificate = tls_connection.getpeercert()
+
+                    issuer = dict(
+                        item[0] for item in certificate.get("issuer", ())
+                    )
+
+                    subject = dict(
+                        item[0] for item in certificate.get("subject", ())
+                    )
+
+                    result = {
+                        "hostname": hostname,
+                        "port": port,
+                        "tls_version": tls_connection.version(),
+                        "cipher": tls_connection.cipher(),
+                        "subject": subject,
+                        "issuer": issuer,
+                        "valid_from": certificate.get("notBefore"),
+                        "valid_until": certificate.get("notAfter"),
+                        "subject_alt_names": certificate.get(
+                            "subjectAltName", ()
+                        )
+                    }
+
+                    print(f"[+] TLS Version: {result['tls_version']}")
+                    print(f"[+] Issuer: {issuer}")
+                    print(f"[+] Valid Until: {result['valid_until']}")
+
+                    self.results["ssl_analysis"] = result
+
+                    return result
+
+        except (OSError, ssl.SSLError, ValueError) as error:
+
+            result = {
+                "error": str(error)
+            }
+
+            self.results["ssl_analysis"] = result
+
+            return result
+
+    # --------------------------------------------------
+    # 9. BASIC WEB MISCONFIGURATION CHECKS
+    # --------------------------------------------------
+
+    def misconfiguration_check(self):
+
+        print("\n[+] Checking common web exposures...")
+
+        if not self.base_url:
+            self.check_web_access()
+
+        if not self.base_url:
+            return {}
+
+        test_paths = [
+            ".env",
+            ".git/config",
+            ".DS_Store",
+            "phpinfo.php",
+            "server-status",
+            "backup.zip",
+            "robots.txt",
+            "sitemap.xml"
+        ]
+
+        findings = []
+
+        for path in test_paths:
+
+            url = urljoin(self.base_url + "/", path)
+
+            response = self._request(url)
+
+            if response is None:
+                continue
+
+            if response.status_code != 200:
+                continue
+
+            body = response.text[:5000].lower()
+
+            indicators = []
+
+            if path == ".env":
+
+                if any(
+                    value in body
+                    for value in ["db_password", "app_key=", "secret_key"]
+                ):
+                    indicators.append("Possible environment configuration exposure")
+
+            elif path == ".git/config":
+
+                if "[core]" in body or "[remote" in body:
+                    indicators.append("Git configuration content detected")
+
+            elif path == ".ds_store":
+
+                indicators.append("Potential macOS metadata file exposure")
+
+            elif path == "phpinfo.php":
+
+                if "php version" in body or "phpinfo()" in body:
+                    indicators.append("PHP information page detected")
+
+            elif path == "server-status":
+
+                if "apache server status" in body:
+                    indicators.append("Apache server status page detected")
+
+            elif path in ("robots.txt", "sitemap.xml"):
+
+                indicators.append("Publicly accessible discovery file")
+
+            elif path == "backup.zip":
+
+                indicators.append("Backup file returned HTTP 200; verify its contents")
+
+            if indicators:
+
+                finding = {
+                    "path": "/" + path,
+                    "status_code": response.status_code,
+                    "indicators": indicators
+                }
+
+                findings.append(finding)
+
+                print(f"[!] Potential exposure: /{path}")
+
+        result = {
+            "findings": findings,
+            "total_findings": len(findings)
+        }
+
+        self.results["misconfiguration_checks"] = result
+
+        return result
+
+    # --------------------------------------------------
+    # 10. RUN ALL ENUMERATION TASKS
+    # --------------------------------------------------
+
+    def run_all(self, include_directory_enum=False):
+
+        print("\n" + "=" * 60)
+        print("          ENUMRECON - WEB ENUMERATION")
+        print("=" * 60)
+
+        tasks = [
+            ("Web Access", self.check_web_access),
+            ("HTTP Headers", self.get_http_headers),
+            ("Technology Detection", self.technology_detection),
+            ("Security Headers", self.security_headers),
+            ("Robots and Sitemap", self.robots_sitemap),
+            ("Link and Form Crawling", self.crawl_links),
+            ("SSL/TLS Analysis", self.ssl_analysis),
+            ("Misconfiguration Checks", self.misconfiguration_check)
+        ]
+
+        if include_directory_enum:
+            tasks.append(
+                ("Directory Enumeration", self.directory_enum)
+            )
+
+        for task_name, task_function in tasks:
+
+            try:
+
+                task_function()
+
+            except Exception as error:
+
+                print(f"[!] {task_name} failed: {error}")
+
+                self.results[task_name] = {
+                    "error": str(error)
+                }
+
+        print("\n" + "=" * 60)
+        print("          WEB ENUMERATION COMPLETED")
+        print("=" * 60)
+
+        return self.results
+
+
+
+def validate_target(target):
+
+    if not isinstance(target, str) or not target.strip():
+        raise ValueError("Target cannot be empty.")
+
+    original = target.strip()
+    value = original
+
+    # Handle IP addresses entered without a URL scheme
+    try:
+        ip = ipaddress.ip_address(value)
+
+        return {
+            "valid": True,
+            "original": original,
+            "target": str(ip),
+            "type": f"IPv{ip.version}",
+            "ip_version": ip.version,
+            "scheme": None,
+            "port": None
+        }
+
+    except ValueError:
+        pass
+
+    # Parse URLs and domain names
+    if "://" not in value:
+        value = "//" + value
+
+    try:
+        parsed = urlsplit(value)
+
+        if not parsed.hostname:
+            raise ValueError("Invalid target.")
+
+        # Reject credentials and unsupported URL components
+        if parsed.username or parsed.password:
+            raise ValueError("Credentials are not allowed in the target.")
+
+        hostname = parsed.hostname.rstrip(".").lower()
+
+        # Check whether hostname is an IP address
+        try:
+            ip = ipaddress.ip_address(hostname)
+
+            return {
+                "valid": True,
+                "original": original,
+                "target": str(ip),
+                "type": f"IPv{ip.version}",             
+                "ip_version": ip.version,
+                "scheme": parsed.scheme or None,
+                "port": parsed.port
+            }
+
+        except ValueError:
+            pass
+
+        # Convert internationalized domain names
+        hostname = hostname.encode("idna").decode("ascii")
+
+        # Validate domain format
+        if len(hostname) > 253:
+            raise ValueError("Domain name is too long.")
+
+        labels = hostname.split(".")
+
+        if len(labels) < 2:
+            raise ValueError("Enter a valid domain name.")
+
+        for label in labels:
+            if (
+                not label
+                or len(label) > 63
+                or not re.fullmatch(
+                    r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?",
+                    label
+                )
+            ):
+                raise ValueError("Invalid domain name.")
+
+        port = parsed.port
+
+        if parsed.scheme and parsed.scheme not in ("http", "https"):
+            raise ValueError("Only HTTP and HTTPS URLs are supported.")
+
+        return {
+            "valid": True,
+            "original": original,
+            "target": hostname,
+            "type": "DOMAIN",
+            "ip_version": None,
+            "scheme": parsed.scheme or None,
+            "port": port
+        }
+
+    except ValueError as error:
+        raise ValueError(f"Invalid target: {error}")
 
 
 
@@ -1255,6 +3015,9 @@ def banner():
     print("          ENUMRECON - Reconnaissance Framework")
     print("=" * 55)
 
+import shutil
+import subprocess
+from pathlib import Path
 
 def main():
 
@@ -1263,10 +3026,12 @@ def main():
     print("\n[+] Target Configuration")
 
     target = input("\nEnter Website URL or IP Address: ").strip()
+    try:
 
-    result, error = validate_target(target)
+        result = validate_target(target)
 
-    if error:
+    except ValueError as error:
+
         print(f"\n[!] Error: {error}")
         return
 
@@ -1289,8 +3054,112 @@ def main():
 
     print("-" * 45)
 
-    print("\n[*] Ready for reconnaissance modules.")
+    # Store all module results
+    all_results = {}
 
+    # --------------------------------------------------
+    # 1. DNS ENUMERATION
+    # --------------------------------------------------
+
+    print("\n\n[+] Starting DNS Enumeration")
+
+    try:
+
+        dns_enum = DNSEnum(result["target"])
+        all_results["DNS"] = dns_enum.run_all()
+
+    except Exception as error:
+
+        print(f"[!] DNS Enumeration failed: {error}")
+        all_results["DNS"] = {"error": str(error)}
+
+    # --------------------------------------------------
+    # 2. SUBDOMAIN ENUMERATION
+    # --------------------------------------------------
+
+    if result["type"] == "DOMAIN":
+
+        print("\n\n[+] Starting Subdomain Enumeration")
+
+        try:
+
+            subdomain_enum = SubdomainEnum(result["target"])
+            all_results["Subdomains"] = subdomain_enum.run_all()
+
+        except Exception as error:
+
+            print(f"[!] Subdomain Enumeration failed: {error}")
+            all_results["Subdomains"] = {"error": str(error)}
+
+    else:
+
+        print("\n[!] Subdomain enumeration skipped.")
+        print("[!] A domain name is required.")
+
+    # --------------------------------------------------
+    # 3. PORT SCANNING AND SERVICE ENUMERATION
+    # --------------------------------------------------
+
+    print("\n\n[+] Starting Nmap Scanning")
+
+    try:
+
+        nmap_scanner = NmapScanner(result["target"])
+
+        all_results["Nmap"] = nmap_scanner.run_all(
+            include_full_port_scan=False
+        )
+
+    except Exception as error:
+
+        print(f"[!] Nmap Scanning failed: {error}")
+        all_results["Nmap"] = {"error": str(error)}
+
+    # --------------------------------------------------
+    # 4. WEB ENUMERATION
+    # --------------------------------------------------
+
+    print("\n\n[+] Starting Web Enumeration")
+
+    try:
+
+        # Original input preserves the supplied HTTP/HTTPS URL.
+        web_enum = WebEnum(result["original"])
+
+        all_results["Web"] = web_enum.run_all(
+            include_directory_enum=False
+        )
+
+    except Exception as error:
+
+        print(f"[!] Web Enumeration failed: {error}")
+        all_results["Web"] = {"error": str(error)}
+
+    # --------------------------------------------------
+    # FINAL SUMMARY
+    # --------------------------------------------------
+
+    print("\n\n" + "=" * 60)
+    print("          ENUMRECON - SCAN SUMMARY")
+    print("=" * 60)
+
+    for module_name, module_results in all_results.items():
+
+        if isinstance(module_results, dict) and "error" in module_results:
+            status = "FAILED"
+        else:
+            status = "EXECUTED"
+
+        print(f"[+] {module_name}: {status}")
+
+    print("\n[+] Reconnaissance workflow completed.")
+    print("=" * 60)
+
+    return all_results
 
 if __name__ == "__main__":
-    main()
+
+    if environment_check():
+        main()
+    else:
+        raise SystemExit(1)
