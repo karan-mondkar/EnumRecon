@@ -2,7 +2,10 @@
 # ==========================================================
 # ENUMRECON - ENVIRONMENT AND REQUIREMENTS CHECK
 # ==========================================================
-global shutil, subprocess, Path
+from urllib.parse import urlsplit
+from report_generator import generate_pdf_report
+
+
 def environment_check():
 
     import sys
@@ -27,7 +30,8 @@ def environment_check():
     required_libraries = {
         "dns": "dnspython",
         "requests": "requests",
-        "bs4": "beautifulsoup4"
+        "bs4": "beautifulsoup4",
+        "reportlab": "reportlab"
     }
 
     missing_libraries = []
@@ -138,6 +142,7 @@ def environment_check():
         import dns.zone
         import dns.flags
         import dns.rdatatype
+        import dns.message
 
         import requests
         import ipaddress
@@ -194,45 +199,84 @@ class DNSEnum:
 
     def __init__(self, target):
 
-        self.target = target
+        self.target = target.strip().lower().rstrip(".")
+
         self.resolver = dns.resolver.Resolver()
         self.resolver.timeout = 3
         self.resolver.lifetime = 5
 
+        self.zone = None
 
-    def dns_records(self): 
+        try:
+            ipaddress.ip_address(self.target)
+
+            # IP targets use reverse DNS, not zone discovery.
+            return
+
+        except ValueError:
+            pass
+
+        try:
+            zone_name = dns.resolver.zone_for_name(
+                self.target,
+                resolver=self.resolver
+            )
+
+            self.zone = zone_name.to_text().rstrip(".")
+        except dns.exception.DNSException as error:
+
+            print(f"[!] Unable to discover DNS zone: {error}")
+            self.zone = None
+
+
+        
+    def dns_records(self):
 
         print("\n" + "=" * 60)
         print("           DNS RECORD ENUMERATION")
         print("=" * 60)
 
-        print(f"\n[+] Target: {self.target}")
+        print(f"\n[+] Target Host : {self.target}")
+        print(f"[+] DNS Zone    : {self.zone}")
 
-        # DNS record types to enumerate
-        record_types = [
-            "A",
-            "AAAA",
-            "MX",
-            "NS",
-            "TXT",
-            "CNAME",
-            "SOA",
-            "CAA",
-            "SRV"
-        ]
+        # Each record type is queried against the appropriate name
+        record_queries = {
+            "A": self.target,
+            "AAAA": self.target,
+            "CNAME": self.target,
+            "TXT": self.target
+        }
+
+        if self.zone:
+            record_queries.update({
+                "TXT_ZONE": self.zone,
+                "MX": self.zone,
+                "NS": self.zone,
+                "SOA": self.zone,
+                "CAA": self.zone
+            })
+      
 
         results = {}
 
-        for record_type in record_types:
+        for record_type, query_name in record_queries.items():
 
-            print(f"\n[*] Checking {record_type} Records")
-            print("-" * 40)
+            display_type = (
+                "TXT (ZONE)" if record_type == "TXT_ZONE"
+                else record_type
+            )
+
+            actual_type = "TXT" if record_type == "TXT_ZONE" else record_type
+
+            print(f"\n[*] Checking {display_type} Records")
+            print(f"[*] Query Name: {query_name}")
+            print("-" * 45)
 
             try:
 
                 answers = self.resolver.resolve(
-                    self.target,
-                    record_type,
+                    query_name,
+                    actual_type,
                     lifetime=5,
                     search=False
                 )
@@ -248,6 +292,9 @@ class DNSEnum:
 
                 results[record_type] = records
 
+                if not records:
+                    print("[-] No records found.")
+
             except dns.resolver.NoAnswer:
 
                 print("[-] No records found.")
@@ -255,10 +302,8 @@ class DNSEnum:
 
             except dns.resolver.NXDOMAIN:
 
-                print("[!] Domain does not exist.")
+                print("[!] Queried domain does not exist.")
                 results[record_type] = []
-
-                break
 
             except dns.resolver.NoNameservers:
 
@@ -270,52 +315,50 @@ class DNSEnum:
                 print("[!] DNS query timed out.")
                 results[record_type] = []
 
-            except dns.exception.DNSException as e:
+            except dns.exception.DNSException as error:
 
-                print(f"[!] DNS Error: {e}")
+                print(f"[!] DNS Error: {error}")
                 results[record_type] = []
 
         print("\n" + "=" * 60)
-        print("[+] DNS Enumeration Completed")
+        print("[+] DNS Record Enumeration Completed")
         print("=" * 60)
 
         return results
-
 
     def nameserver_enum(self):
 
         print("\n" + "=" * 60)
         print("             NAMESERVER ENUMERATION")
         print("=" * 60)
+        print(f"\n[+] Target Host : {self.target}")
+        print(f"[+] DNS Zone    : {self.zone}")
 
-        print(f"\n[+] Target: {self.target}")
+        if not self.zone:
+            print("[!] Cannot enumerate nameservers without a discovered DNS zone.")
+            return {}
 
         nameservers = []
 
+
+
         try:
 
-            # Retrieve NS records
             answers = self.resolver.resolve(
-                self.target,
+                self.zone,
                 "NS",
                 lifetime=5,
                 search=False
             )
 
-            for answer in answers:
-                nameserver = str(answer.target).rstrip(".")
-                nameservers.append(nameserver)
+            nameservers = [
+                str(answer.target).rstrip(".")
+                for answer in answers
+            ]
 
-        except dns.resolver.NXDOMAIN:
-            print("\n[!] Domain does not exist.")
-            return {}
+        except dns.exception.DNSException as error:
 
-        except dns.resolver.NoAnswer:
-            print("\n[!] No NS records found.")
-            return {}
-
-        except dns.exception.DNSException as e:
-            print(f"\n[!] DNS Error: {e}")
+            print(f"\n[!] Unable to retrieve nameservers: {error}")
             return {}
 
         results = {}
@@ -324,7 +367,7 @@ class DNSEnum:
 
         for ns in nameservers:
 
-            print("\n" + "-" * 45)
+            print("\n" + "-" * 50)
             print(f"[+] Nameserver: {ns}")
 
             ns_data = {
@@ -333,8 +376,10 @@ class DNSEnum:
                 "authoritative": None
             }
 
-            # Resolve IPv4 and IPv6 addresses
+            # Resolve nameserver IP addresses
             for record_type in ["A", "AAAA"]:
+
+                key = "IPv4" if record_type == "A" else "IPv6"
 
                 try:
 
@@ -348,39 +393,58 @@ class DNSEnum:
                     for answer in answers:
 
                         address = answer.to_text()
-                        ns_data[record_type == "A" and "IPv4" or "IPv6"].append(address)
+                        ns_data[key].append(address)
 
                         print(f"[+] {record_type}: {address}")
 
-                except dns.resolver.NoAnswer:
-                    print(f"[-] No {record_type} records found.")
+                except dns.exception.DNSException as error:
 
-                except dns.resolver.NXDOMAIN:
-                    print(f"[!] Nameserver hostname does not exist.")
+                    print(f"[-] {record_type} lookup unavailable: {error}")
 
-                except dns.exception.DNSException as e:
-                    print(f"[!] {record_type} lookup failed: {e}")
+            # Directly check the authoritative answer flag
+            addresses = ns_data["IPv4"] + ns_data["IPv6"]
 
-            # Check authoritative response
-            try:
+            authority_checks = []
 
-                response = self.resolver.resolve(
-                    self.target,
-                    "SOA",
-                    lifetime=5,
-                    search=False
-                )
+            for address in addresses:
 
-                ns_data["authoritative"] = response.response.flags & dns.flags.AA != 0
+                try:
 
-                print(
-                    "[+] Authoritative response: "
-                    f"{'Yes' if ns_data['authoritative'] else 'No'}"
-                )
+                    query = dns.message.make_query(
+                        self.zone,
+                        dns.rdatatype.SOA
+                    )
 
-            except dns.exception.DNSException as e:
+                    response = dns.query.udp(
+                        query,
+                        address,
+                        timeout=5
+                    )
 
-                print(f"[!] SOA lookup failed: {e}")
+                    is_authoritative = bool(
+                        response.flags & dns.flags.AA
+                    )
+
+                    authority_checks.append(is_authoritative)
+
+                    print(
+                        f"[+] Authoritative response from {address}: "
+                        f"{'Yes' if is_authoritative else 'No'}"
+                    )
+
+                except (dns.exception.DNSException, OSError) as error:
+
+                    print(
+                        f"[!] Authority check failed for {address}: {error}"
+                    )
+
+            if authority_checks:
+
+                ns_data["authoritative"] = any(authority_checks)
+
+            else:
+
+                print("[-] Authoritative status could not be determined.")
 
             results[ns] = ns_data
 
@@ -484,9 +548,18 @@ class DNSEnum:
 
         results = {
             "target": self.target,
+            "zone": self.zone,
             "nameservers": {},
-            "vulnerable": False
+            "axfr_accepted": False,
+            "status": "INCONCLUSIVE"
         }
+
+        if not self.zone:
+            print("[!] Zone transfer skipped: DNS zone could not be identified.")
+            return results
+
+
+        
 
         # AXFR requires a DNS zone name
         try:
@@ -502,11 +575,11 @@ class DNSEnum:
         try:
 
             answers = self.resolver.resolve(
-                self.target,
-                "NS",
-                lifetime=5,
-                search=False
-            )
+            self.zone,
+            "NS",
+            lifetime=5,
+            search=False
+        )
 
             nameservers = [
                 str(answer.target).rstrip(".")
@@ -530,11 +603,11 @@ class DNSEnum:
 
                 # Attempt AXFR against the nameserver
                 transfer = dns.query.xfr(
-                    where=ns,
-                    zone=self.target,
-                    timeout=5,
-                    lifetime=10
-                )
+                where=ns,
+                zone=self.zone,
+                timeout=5,
+                lifetime=10
+            )
 
                 zone = dns.zone.from_xfr(transfer)
 
@@ -570,8 +643,8 @@ class DNSEnum:
                     "records": records
                 }
 
-                results["vulnerable"] = True
-
+                results["axfr_accepted"] = True
+                results["status"] = "SUCCESS"
             except dns.exception.Timeout:
 
                 print("[-] Connection timed out.")
@@ -593,13 +666,11 @@ class DNSEnum:
 
         print("\n" + "=" * 60)
 
-        if results["vulnerable"]:
-
+        if results["axfr_accepted"]:
             print("[!] AXFR ACCEPTED BY AT LEAST ONE NAMESERVER")
             print("[!] Review whether this transfer was authorized.")
-
         else:
-
+            results["status"] = "NOT_ACCEPTED"
             print("[+] No successful zone transfers detected.")
 
         print("[+] Zone Transfer Check Completed")
@@ -636,6 +707,15 @@ class DNSEnum:
         except ValueError:
             pass
 
+        if not self.zone:
+            print("[!] DNSSEC analysis skipped: DNS zone unavailable.")
+            results["status"] = "INCONCLUSIVE"
+            return results
+
+        # Create a dedicated DNSSEC-enabled resolver 
+        
+
+
         # Create a dedicated DNSSEC-enabled resolver
         resolver = dns.resolver.Resolver()
         resolver.timeout = 3
@@ -660,17 +740,17 @@ class DNSEnum:
 
         print("\n[*] Checking DNSSEC Records")
         print("-" * 45)
-
+        essential_query_failures = []
         for record_type in record_types:
 
             try:
 
                 answers = resolver.resolve(
-                    self.target,
-                    record_type,
-                    lifetime=5,
-                    search=False
-                )
+                self.zone,
+                record_type,
+                lifetime=5,
+                search=False
+            )
 
                 records = [
                     answer.to_text()
@@ -694,12 +774,17 @@ class DNSEnum:
                 print("\n[!] Domain does not exist.")
                 results["status"] = "DOMAIN_NOT_FOUND"
                 return results
-
             except dns.exception.DNSException as e:
 
                 results["records"][record_type] = []
+
+                if record_type in ("DNSKEY", "RRSIG"):
+                    essential_query_failures.append(record_type)
+
                 print(f"\n[!] {record_type} lookup failed: {e}")
 
+
+            
         # Analyze DNSSEC record presence
         results["dnskey_detected"] = bool(
             results["records"].get("DNSKEY")
@@ -720,11 +805,11 @@ class DNSEnum:
         try:
 
             validation_answer = resolver.resolve(
-                self.target,
-                "A",
-                lifetime=5,
-                search=False
-            )
+            self.zone,
+            "A",
+            lifetime=5,
+            search=False
+        )
 
             flags = validation_answer.response.flags
 
@@ -739,14 +824,13 @@ class DNSEnum:
                 print("[-] AD Flag: Not present")
                 print("[!] DNSSEC validation not confirmed.")
 
-        except dns.resolver.NoAnswer:
+        except dns.exception.DNSException:
 
             print("[-] A record unavailable; trying AAAA.")
 
             try:
-
                 validation_answer = resolver.resolve(
-                    self.target,
+                    self.zone,
                     "AAAA",
                     lifetime=5,
                     search=False
@@ -766,31 +850,23 @@ class DNSEnum:
 
                 print(f"[!] Validation check unavailable: {e}")
 
-        except dns.exception.DNSException as e:
-
-            print(f"[!] Validation check failed: {e}")
-
         # Determine configuration status
-        if (
-            results["dnskey_detected"]
-            and results["rrsig_detected"]
-            and results["ds_detected"]
-        ):
+        # Determine DNSSEC status
+        if essential_query_failures:
+
+            results["status"] = "INCONCLUSIVE"
+
+        elif results["dnskey_detected"] and results["rrsig_detected"]:
 
             results["status"] = "DNSSEC_RECORDS_DETECTED"
 
-        elif (
-            results["dnskey_detected"]
-            or results["rrsig_detected"]
-            or results["ds_detected"]
-        ):
+        elif results["dnskey_detected"] or results["rrsig_detected"]:
 
             results["status"] = "PARTIAL_DNSSEC_RECORDS"
 
         else:
 
             results["status"] = "NO_DNSSEC_RECORDS_DETECTED"
-
         # Final summary
         print("\n" + "=" * 60)
         print("                 DNSSEC SUMMARY")
@@ -815,7 +891,7 @@ class DNSEnum:
         print("=" * 60)
 
         print(f"\n[+] Target: {self.target}")
-
+        print(f"[+] DNS Zone: {self.zone}")
         results = {}
 
         # Determine whether target is an IP or domain.
@@ -2890,13 +2966,27 @@ class WebEnum:
                 self.results[task_name] = {
                     "error": str(error)
                 }
+        # Web Enumeration Summary
+        print("\n" + "=" * 60)
+        print("          WEB ENUMERATION SUMMARY")
+        print("=" * 60)
+
+        for task_name, task_results in self.results.items():
+
+            if "error" in task_results:
+                print(f"[!] {task_name}: FAILED")
+            else:
+                print(f"[+] {task_name}: COMPLETED")
+
+        print(f"\n[+] Total Tasks: {len(tasks)}")
+        print(f"[+] Completed: {sum(1 for result in self.results.values() if 'error' not in result.values())}")
+        print(f"[+] Failed: {sum(1 for result in self.results.values() if 'error' in result)}")
 
         print("\n" + "=" * 60)
         print("          WEB ENUMERATION COMPLETED")
         print("=" * 60)
 
         return self.results
-
 
 
 def validate_target(target):
@@ -3154,6 +3244,25 @@ def main():
 
     print("\n[+] Reconnaissance workflow completed.")
     print("=" * 60)
+
+    # --------------------------------------------------
+    # 5. GENERATE PDF REPORT
+    # --------------------------------------------------
+
+    print("\n[+] Generating PDF Report...")
+
+    try:
+
+        report_path = generate_pdf_report(
+            all_results,
+            result["original"]
+        )
+
+        print(f"[+] PDF Report Saved: {report_path}")
+
+    except Exception as error:
+
+        print(f"[!] PDF generation failed: {error}")
 
     return all_results
 
