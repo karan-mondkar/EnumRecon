@@ -1,0 +1,24 @@
+
+# Ignore everything by default
+*
+
+# Allow Python files
+!*.py
+
+# Allow text files
+!*.txt
+
+# Allow Git configuration files
+!.gitignore
+!.gitattributes
+
+# Ignore all directories and their contents
+*/
+
+# Allow root-level Python and TXT files
+!/*.py
+!/*.txt
+
+# Ignore reports and generated files
+/reports/
+/__pycache__/
