@@ -2,23 +2,31 @@
 # Ignore everything by default
 *
 
-# Allow Python files
-!*.py
+# Allow root-level Python files
+!/*.py
 
-# Allow text files
-!*.txt
+# Allow root-level text files
+!/*.txt
 
-# Allow Git configuration files
+# Allow documentation and configuration
+!README.md
+!LICENSE
 !.gitignore
 !.gitattributes
 
-# Ignore all directories and their contents
-*/
+# Allow screenshots
+!screenshots/
+screenshots/*
 
-# Allow root-level Python and TXT files
-!/*.py
-!/*.txt
-
-# Ignore reports and generated files
-/reports/
-/__pycache__/
+# Ignore generated files and folders
+__pycache__/
+*.py[cod]
+reports/
+build/
+dist/
+.venv/
+venv/
+.env
+*.log
+*.tmp
+*.bak
