@@ -218,16 +218,16 @@ Start EnumRecon using your main Python entry-point file:
 **Windows:**
 
 ```bash
-python your_main_file.py
+python enum_recon_main.py
 ```
 
 **Linux / Kali Linux:**
 
 ```bash
-python3 your_main_file.py
+python3 enum_recon_main.py
 ```
 
-Replace `your_main_file.py` with the actual filename of your main Python script.
+Replace `enum_recon_main.py` with the actual filename of your main Python script.
 
 ### Enter a Target
 
