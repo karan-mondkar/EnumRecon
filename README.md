@@ -1,522 +1,425 @@
-# DNSEnum – DNS Enumeration Module
 <div align="center">
-  <img src="EnumRecon%20profile%20picture.png" alt="EnumRecon Logo" width="250">
+
+# 🛡️ EnumRecon
+
+### Automated Reconnaissance & Enumeration Framework
+
+**A Python-based cybersecurity framework for structured information gathering, network scanning, and web application reconnaissance.**
+
+<br>
+
+<img src="EnumRecon%20profile%20picture.png" alt="EnumRecon Logo" width="250">
+
+<br>
+
+[![Python](https://img.shields.io/badge/Python-3.x-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey)](#requirements)
+[![Focus](https://img.shields.io/badge/Focus-Cybersecurity-red)](#features)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
+
+**Developed by [Karan Mondkar](https://github.com/karan-mondkar)**
+
 </div>
 
-## 1. Overview
+---
 
-`DNSEnum` is one of the core reconnaissance modules of the EnumRecon framework. It performs DNS information gathering and analysis against a specified domain or IP address.
+## 📌 About EnumRecon
 
-The module uses the `dnspython` library to communicate with DNS servers, retrieve DNS records, identify nameservers, perform reverse DNS lookups, test DNS zone transfers, and examine DNSSEC-related information.
+**EnumRecon** is a Python-based reconnaissance framework designed to automate information gathering during authorized security assessments and penetration testing.
 
-The collected results are returned as structured Python dictionaries so they can be processed by the main EnumRecon program and included in the final PDF report.
+It combines DNS enumeration, subdomain discovery, Nmap scanning, and web application enumeration into one workflow. The collected results are consolidated and used to generate a PDF report.
 
-## 2. Module Features
+### 🎯 Project Objectives
 
-The DNSEnum module provides the following functionality:
+- Automate common reconnaissance and enumeration tasks.
+- Collect DNS and subdomain information.
+- Identify open TCP ports and detected services.
+- Gather useful information about web applications.
+- Organize findings from different modules.
+- Generate a consolidated PDF report.
 
-| Feature | Description |
-|---|---|
-| DNS Record Enumeration | Retrieves A, AAAA, CNAME, TXT, MX, NS, SOA, and CAA records. |
-| Nameserver Enumeration | Identifies authoritative nameservers and resolves their IPv4 and IPv6 addresses. |
-| Reverse DNS Lookup | Identifies PTR records associated with an IPv4 or IPv6 address. |
-| DNS Zone Transfer | Tests whether a DNS server permits an AXFR zone transfer. |
-| DNSSEC Analysis | Checks DNSSEC-related records and examines the DNS AD flag. |
-| Error Handling | Handles DNS resolution errors, timeouts, and unavailable records. |
-| Structured Results | Returns collected information in Python dictionaries. |
+---
 
-## 3. Required Libraries
+## 🚀 Key Features
 
-The module uses the following Python libraries:
+<table>
+<tr>
+<td width="50%">
 
-| Library | Purpose |
-|---|---|
-| `dnspython` | DNS queries, record retrieval, reverse DNS, zone transfers, and DNSSEC-related queries. |
-| `ipaddress` | Identifies and validates IPv4 and IPv6 addresses. |
+<h3>🌐 DNS Enumeration</h3>
 
-Install the required DNS library:
+- A, AAAA, CNAME, TXT, MX, NS, SOA and CAA record queries.
+- Nameserver discovery and IP resolution.
+- Reverse DNS (PTR) lookup.
+- DNS zone transfer (AXFR) testing.
+- DNSSEC-related record analysis.
+- IPv4 and IPv6 target support.
+
+</td>
+<td width="50%">
+
+<h3>🔎 Subdomain Enumeration</h3>
+
+- Search engine-based discovery.
+- Certificate Transparency lookup through crt.sh.
+- DNS brute-forcing with a custom wordlist.
+- Subdomain permutations.
+- A and AAAA record resolution.
+- Potential dangling CNAME identification.
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+<h3>🖥️ Nmap Scanning</h3>
+
+- Top 1,000 TCP port scan.
+- Optional full TCP port scan.
+- Service and version detection.
+- Operating system detection.
+- Selected Nmap NSE scripts.
+- Open port collection and categorization.
+- Nmap XML output parsing.
+
+</td>
+<td width="50%">
+
+<h3>🌍 Web Enumeration</h3>
+
+- HTTP/HTTPS accessibility checks.
+- HTTP response header collection.
+- Technology and CMS detection.
+- HTTP security header checks.
+- robots.txt and sitemap.xml discovery.
+- Website link crawling.
+- HTML form, parameter and JavaScript URL discovery.
+- Optional directory and file enumeration.
+- SSL/TLS certificate information.
+- Common exposure and misconfiguration checks.
+
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<h3>📄 Automated PDF Reporting</h3>
+
+- Consolidates results from the reconnaissance modules.
+- Generates a PDF report using ReportLab.
+- Displays the report location after generation.
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🏗️ Project Architecture
+
+EnumRecon is organized into separate modules. The main program validates the target, coordinates the modules, collects their results, and calls the PDF report generator.
+
+| Module / Component | Responsibility |
+|:---|:---|
+| `environment_check()` | Checks required Python libraries, wordlists, supporting files, and Nmap availability. |
+| `validate_target()` | Validates domain names, website URLs, IPv4 addresses, and IPv6 addresses. |
+| `DNSEnum` | Performs DNS record, nameserver, reverse DNS, AXFR, and DNSSEC-related checks. |
+| `SubdomainEnum` | Discovers, resolves, and assesses potential subdomains. |
+| `NmapScanner` | Scans TCP ports and gathers service, OS, and selected NSE information. |
+| `WebEnum` | Performs web server, technology, content, TLS, and exposure enumeration. |
+| `report_generator.py` | Generates the consolidated PDF report. |
+
+### EnumRecon – System Workflow
+
+<div align="center">
+
+<h3>ENUMRECON – AUTOMATED RECONNAISSANCE FRAMEWORK</h3>
+<p><b>Information Gathering &amp; Security Assessment</b></p>
+
+<table>
+<tr><td align="center"><b>START ENUMRECON</b><br><sub>Launch the main Python script</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>ENVIRONMENT &amp; REQUIREMENTS CHECK</b><br><sub>Verify dependencies, wordlists and Nmap</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>TARGET INPUT &amp; VALIDATION</b><br><sub>Accept and validate a domain, URL or IP address</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>DNS ENUMERATION – DNSEnum</b><br><sub>Collect DNS records, nameservers and DNS-related information</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>SUBDOMAIN ENUMERATION – SubdomainEnum</b><br><sub>Discover and resolve subdomains for domain targets</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>NETWORK SCANNING – NmapScanner</b><br><sub>Scan TCP ports and identify services</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>WEB ENUMERATION – WebEnum</b><br><sub>Inspect web technologies, headers, links, forms and TLS information</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>RESULT CONSOLIDATION</b><br><sub>Collect results returned by the modules</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>AUTOMATED PDF REPORT GENERATION</b><br><sub>Generate a consolidated reconnaissance report</sub></td></tr>
+<tr><td align="center">↓</td></tr>
+<tr><td align="center"><b>RECONNAISSANCE COMPLETED</b></td></tr>
+</table>
+
+</div>
+
+### Core Modules
+
+| **DNSEnum** | **SubdomainEnum** |
+|:---|:---|
+| DNS information gathering | Subdomain discovery and resolution |
+
+| **NmapScanner** | **WebEnum** |
+|:---|:---|
+| Network and service scanning | Web application enumeration |
+
+### Final Output
+
+| **Terminal Summary** | **PDF Report** |
+|:---|:---|
+| Module execution status | Consolidated reconnaissance findings |
+
+### Why Modular Reconnaissance?
+
+Each module is responsible for a specific information-gathering task. The main program coordinates their execution and consolidates the results. This structure keeps the project organized and makes individual components easier to maintain and extend.
+
+---
+
+## 🛠️ Technologies Used
+
+| Technology | Purpose |
+|:---|:---|
+| Python | Core framework and workflow |
+| Nmap | TCP port scanning and service detection |
+| dnspython | DNS queries and enumeration |
+| Requests | HTTP communication |
+| BeautifulSoup | HTML parsing and link extraction |
+| ReportLab | PDF report generation |
+| Socket | Network and TLS connections |
+| SSL | SSL/TLS certificate analysis |
+| XML ElementTree | Nmap XML and sitemap parsing |
+
+---
+
+## 📂 Project Structure
+
+```text
+EnumRecon/
+│
+├── enum_recon_main.py             # Main application and reconnaissance modules
+├── report_generator.py            # PDF report generation
+│
+├── subdomains.txt                 # Subdomain enumeration wordlist
+├── web_wordlist.txt               # Web directory and file enumeration wordlist
+│
+├── EnumRecon profile picture.png  # Project logo
+│
+├── README.md                      # Project documentation
+├── LICENSE                        # Apache License 2.0
+├── .gitignore                     # Git ignored files
+└── .gitattributes                 # Git file handling configuration
+```
+
+---
+
+## ⚙️ Requirements
+
+Before running EnumRecon, make sure you have:
+
+- Python 3 installed.
+- Nmap installed and accessible through the system PATH.
+- Internet connectivity for external reconnaissance sources.
+- Required Python libraries.
+- Project wordlists in the project directory.
+
+### Required Python Libraries
+
+- `dnspython`
+- `requests`
+- `beautifulsoup4`
+- `reportlab`
+
+---
+
+## ⚙️ Installation & Setup
+
+### 1. Clone the Repository
 
 ```bash
-pip install dnspython
+git clone https://github.com/karan-mondkar/EnumRecon.git
 ```
 
-The `ipaddress` module is included in the Python standard library.
+### 2. Navigate to the Project Directory
 
-## 4. Class Initialization
-
-
-### `DNSEnum(target)`
-
-The constructor initializes the DNS enumeration module.
-
-**Parameter:**
-
-- `target`: A domain name or an IPv4/IPv6 address.
-
-**Operations performed:**
-
-1. Converts the target to lowercase.
-2. Removes unnecessary whitespace and trailing dots.
-3. Creates a DNS resolver using `dns.resolver.Resolver()`.
-4. Configures the DNS resolver timeout to 3 seconds.
-5. Sets the resolver lifetime to 5 seconds.
-6. Initializes the DNS zone variable.
-7. Checks whether the target is an IP address.
-8. If the target is a domain, attempts to discover its DNS zone using `dns.resolver.zone_for_name()`.
-
-If the target is an IP address, zone discovery is skipped because IP targets are handled through reverse DNS lookup.
-
-**Example:**
-
-```python
-dns_enum = DNSEnum("example.com")
+```bash
+cd EnumRecon
 ```
 
-## 5. DNS Enumeration Methods
+### 3. Create a Virtual Environment (Recommended)
 
-### 5.1 `dns_records()`
+**Windows:**
 
-This method retrieves DNS records associated with the target and its discovered DNS zone.
-
-**Supported DNS records:**
-
-| Record | Purpose |
-|---|---|
-| A | Maps a hostname to an IPv4 address. |
-| AAAA | Maps a hostname to an IPv6 address. |
-| CNAME | Identifies a canonical name or alias. |
-| TXT | Retrieves text-based DNS information. |
-| MX | Identifies mail exchange servers. |
-| NS | Identifies DNS nameservers. |
-| SOA | Retrieves Start of Authority information. |
-| CAA | Identifies certificate authorities permitted to issue certificates for a domain. |
-
-**Working process:**
-
-1. Displays the target hostname and discovered DNS zone.
-2. Creates a dictionary containing the DNS record types to query.
-3. Queries A, AAAA, CNAME, and TXT records against the target.
-4. If a DNS zone is available, also queries zone-level TXT, MX, NS, SOA, and CAA records.
-5. Uses the configured DNS resolver to retrieve the records.
-6. Converts each DNS answer into text.
-7. Stores the records in a dictionary.
-8. Handles missing records, nonexistent domains, unavailable nameservers, and DNS timeouts.
-
-**Return value:**
-
-A dictionary containing the retrieved DNS records.
-
-Example structure:
-
-```python
-{
-    "A": ["192.0.2.10"],
-    "AAAA": ["2001:db8::10"],
-    "CNAME": [],
-    "TXT": ["example-verification=value"],
-    "TXT_ZONE": [],
-    "MX": ["10 mail.example.com."],
-    "NS": ["ns1.example.com."],
-    "SOA": ["ns1.example.com. admin.example.com. ..."],
-    "CAA": ["0 issue \"example-ca.com\""]
-}
+```bash
+python -m venv venv
+venv\Scripts\activate
 ```
 
-The values above are illustrative, not actual scan results.
+**Linux / Kali Linux:**
 
-### 5.2 `nameserver_enum()`
-
-This method identifies the nameservers associated with the discovered DNS zone.
-
-**Working process:**
-
-1. Checks whether a DNS zone is available.
-2. Retrieves NS records for the zone.
-3. Extracts the nameserver hostnames.
-4. Resolves each nameserver's A record.
-5. Resolves each nameserver's AAAA record.
-6. Sends a direct SOA DNS query to the resolved nameserver IP addresses.
-7. Checks the Authoritative Answer (AA) flag in each DNS response.
-8. Stores the collected information in a structured dictionary.
-
-**Information collected:**
-
-- Nameserver hostname
-- IPv4 addresses
-- IPv6 addresses
-- Authoritative response status
-
-**Return value:**
-
-```python
-{
-    "ns1.example.com": {
-        "IPv4": ["192.0.2.20"],
-        "IPv6": ["2001:db8::20"],
-        "authoritative": True
-    }
-}
+```bash
+python3 -m venv venv
+source venv/bin/activate
 ```
 
-The example illustrates the returned structure.
+### 4. Install Python Dependencies
 
-**Important:** The authoritative status is determined from the AA flag in the direct DNS response. If the check cannot be completed, the value remains `None`.
-
-### 5.3 `reverse_dns()`
-
-Reverse DNS lookup identifies the hostname associated with an IP address through PTR records.
-
-This method supports both IPv4 and IPv6 addresses.
-
-**Working process:**
-
-1. Validates the supplied target using `ipaddress.ip_address()`.
-2. Identifies the IP version.
-3. Converts the IP address into its reverse DNS query name using `dns.reversename.from_address()`.
-4. Sends a PTR query to the DNS resolver.
-5. Extracts the returned hostnames.
-6. Stores the PTR records in the result dictionary.
-
-**Return value:**
-
-```python
-{
-    "target": "192.0.2.10",
-    "IP Version": "IPv4",
-    "PTR Records": [
-        "host.example.com"
-    ]
-}
+```bash
+pip install dnspython requests beautifulsoup4 reportlab
 ```
 
-The example is illustrative.
+### 5. Install Nmap
 
-**Important:** Reverse DNS lookup is meaningful for IP targets. If a domain name is supplied, the method reports that a valid IPv4 or IPv6 address is required.
+**Kali Linux / Debian-based systems:**
 
-### 5.4 `zone_transfer()`
-
-This method tests whether the discovered DNS zone permits a DNS zone transfer using AXFR.
-
-A successful zone transfer may expose DNS information for the entire zone, depending on the records published in it.
-
-**Working process:**
-
-1. Checks whether a DNS zone was discovered.
-2. Rejects IP targets because AXFR requires a domain zone.
-3. Retrieves the zone's nameservers.
-4. Iterates through the discovered nameservers.
-5. Attempts an AXFR request using `dns.query.xfr()`.
-6. Processes the returned zone using `dns.zone.from_xfr()`.
-7. Extracts available DNS records.
-8. Stores the transfer status and retrieved records.
-9. Handles unsuccessful transfers and timeouts.
-
-**Return value:**
-
-```python
-{
-    "target": "example.com",
-    "zone": "example.com",
-    "nameservers": {
-        "ns1.example.com": {
-            "status": "SUCCESS",
-            "records": [
-                "www 3600 A 192.0.2.10"
-            ]
-        }
-    },
-    "axfr_accepted": True,
-    "status": "SUCCESS"
-}
+```bash
+sudo apt update
+sudo apt install nmap
 ```
 
-The example is illustrative.
+**Windows:**
 
-**Possible statuses:**
+Download Nmap from the [official Nmap download page](https://nmap.org/download.html) and ensure it is available through the system PATH.
 
-| Status | Meaning |
-|---|---|
-| `SUCCESS` | At least one nameserver accepted the AXFR request and returned zone data. |
-| `NOT_ACCEPTED` | No successful zone transfer was detected. |
-| `TIMEOUT` | The nameserver did not respond within the configured timeout. |
-| `FAILED` | The transfer attempt failed. |
-| `INCONCLUSIVE` | The module could not perform a meaningful test. |
+### 6. Verify Project Files
 
-**Security relevance:**
+Make sure these files are present:
 
-An unrestricted DNS zone transfer can expose internal hostnames, DNS records, and infrastructure information. Zone transfers should only be tested against systems for which permission has been granted.
+| File | Purpose |
+|:---|:---|
+| `subdomains.txt` | Wordlist for subdomain discovery |
+| `web_wordlist.txt` | Wordlist for web directory and file enumeration |
+| `report_generator.py` | PDF report generation component |
 
-### 5.5 `dnssec_analysis()`
+The environment checker verifies the required libraries, wordlists, and Nmap availability before the main workflow starts.
 
-This method examines DNSSEC-related records and checks whether the DNS resolver reports DNSSEC validation through the AD flag.
+---
 
-DNSSEC helps protect DNS responses against certain forms of DNS data manipulation by providing cryptographic authentication.
+## ▶️ Usage
 
-**DNSSEC record types checked:**
+Start EnumRecon using the main Python script.
 
-| Record | Purpose |
-|---|---|
-| DNSKEY | Contains public keys used for DNSSEC verification. |
-| DS | Delegation Signer record linking a child zone to its parent. |
-| RRSIG | Contains digital signatures associated with DNS record sets. |
-| NSEC | Provides authenticated information about records that do not exist. |
-| NSEC3 | Provides hashed authenticated denial-of-existence information. |
-| CDS | Contains information used to update DS records in the parent zone. |
-| CDNSKEY | Contains child-zone DNS key information used in key management. |
+**Windows:**
 
-**Working process:**
-
-1. Checks whether the target is a domain.
-2. Verifies that a DNS zone is available.
-3. Creates a dedicated DNS resolver.
-4. Configures the resolver with EDNS and the DNSSEC DO flag.
-5. Queries the DNSSEC-related record types.
-6. Stores the retrieved records.
-7. Checks whether DNSKEY, DS, and RRSIG records are present.
-8. Performs an A record query to examine the DNS response's AD flag.
-9. If the A query fails, attempts an AAAA query.
-10. Determines a DNSSEC-related status based on the retrieved records and essential query failures.
-
-**Return value:**
-
-```python
-{
-    "target": "example.com",
-    "records": {
-        "DNSKEY": [],
-        "DS": [],
-        "RRSIG": [],
-        "NSEC": [],
-        "NSEC3": [],
-        "CDS": [],
-        "CDNSKEY": []
-    },
-    "dnskey_detected": False,
-    "ds_detected": False,
-    "rrsig_detected": False,
-    "ad_flag": False,
-    "status": "NO_DNSSEC_RECORDS_DETECTED"
-}
+```bash
+python enum_recon_main.py
 ```
 
-The example is illustrative and does not represent an actual DNSSEC assessment.
+**Linux / Kali Linux:**
 
-**Possible statuses:**
-
-| Status | Meaning |
-|---|---|
-| `DNSSEC_RECORDS_DETECTED` | DNSKEY and RRSIG records were detected. |
-| `PARTIAL_DNSSEC_RECORDS` | Only one of the DNSKEY or RRSIG records was detected. |
-| `NO_DNSSEC_RECORDS_DETECTED` | Neither DNSKEY nor RRSIG records were detected. |
-| `INCONCLUSIVE` | Essential DNSSEC queries failed or the zone was unavailable. |
-| `DOMAIN_NOT_FOUND` | The queried domain does not exist. |
-
-**Important limitation:** This method checks DNSSEC-related record presence and the AD flag reported by the configured resolver. It does not independently validate the complete DNSSEC cryptographic chain of trust. An absent AD flag also does not, by itself, prove that DNSSEC is disabled.
-
-## 6. Main Execution Method
-
-### `run_all()`
-
-This method coordinates the DNS enumeration operations and executes the appropriate methods based on the target type.
-
-It is the main entry point used by the EnumRecon framework to run the DNSEnum module.
-
-**Working process:**
-
-1. Displays the target and discovered DNS zone.
-2. Determines whether the target is an IP address or a domain.
-3. Selects the appropriate enumeration tasks.
-4. Executes each task individually.
-5. Handles exceptions so that one failed task does not automatically stop the remaining tasks.
-6. Stores each task's output in a results dictionary.
-7. Displays a final execution summary.
-8. Returns the collected results.
-
-**Execution logic:**
-
-| Target Type | Methods Executed |
-|---|---|
-| Domain | `dns_records()` |
-| Domain | `nameserver_enum()` |
-| Domain | `zone_transfer()` |
-| Domain | `dnssec_analysis()` |
-| IPv4 / IPv6 | `reverse_dns()` |
-
-**Return value:**
-
-A dictionary containing the results of all executed tasks.
-
-Example for a domain:
-
-```python
-{
-    "DNS Records": {},
-    "Nameserver Enumeration": {},
-    "Zone Transfer": {},
-    "DNSSEC Analysis": {}
-}
+```bash
+python3 enum_recon_main.py
 ```
 
-Example for an IP address:
+### Enter a Target
 
-```python
-{
-    "Reverse DNS": {
-        "target": "192.0.2.10",
-        "IP Version": "IPv4",
-        "PTR Records": []
-    }
-}
+When prompted, enter a domain name, website URL, or IP address.
+
+**Domain:**
+
+```text
+example.com
 ```
 
-These examples show the general structure. Actual results depend on DNS responses and network availability.
+**Website URL:**
 
-## 7. Module Execution
-
-The main EnumRecon application initializes the DNS enumeration module using the validated target.
-
-```python
-dns_enum = DNSEnum(result["target"])
-all_results["DNS"] = dns_enum.run_all()
+```text
+https://example.com
 ```
 
-**Execution explanation:**
+**IPv4 address:**
 
-1. The validated target is passed to the `DNSEnum` constructor.
-2. The constructor initializes the resolver and attempts zone discovery when appropriate.
-3. The `run_all()` method determines the target type.
-4. The relevant DNS enumeration methods are executed.
-5. The returned information is stored in `all_results["DNS"]`.
-6. The main program can later use the collected data during result consolidation and PDF report generation.
+```text
+192.0.2.10
+```
 
-## 8. DNS Enumeration Workflow
+**IPv6 address:**
+
+```text
+2001:db8::1
+```
+
+The target is validated before the reconnaissance workflow begins. The examples above are illustrative; use only authorized targets.
+
+---
+
+## ⚙️ Configuration
+
+The main workflow currently uses the following settings:
+
+| Setting | Current Default | Description |
+|:---|:---|:---|
+| Full TCP port scan | Disabled | When enabled, scans the full TCP port range. |
+| Directory enumeration | Disabled | When enabled, performs wordlist-based web path discovery. |
+| Maximum crawler pages | 10 | Limits the number of pages visited by the web crawler. |
+| HTTP request timeout | 8 seconds | Maximum wait time for an HTTP request. |
+
+Full TCP scanning and directory enumeration are optional and are currently disabled in the main workflow. They can be enabled through the corresponding function arguments in the source code.
+
+---
+
+## 📄 Output & Reporting
+
+After the workflow completes, EnumRecon:
+
+- Displays the execution status of each module in the terminal.
+- Collects the results returned by the reconnaissance modules.
+- Generates a consolidated PDF report using `report_generator.py`.
+- Displays the generated report path in the terminal.
+
+---
+
+## ⚠️ Limitations
+
+- Subdomain discovery depends on external sources, DNS responses, and wordlist coverage.
+- Search engine and Certificate Transparency results may include inactive or outdated subdomains.
+- Potential dangling CNAME records are indicators and do not confirm a successful takeover.
+- Nmap scanning is TCP-focused; comprehensive UDP scanning is not implemented.
+- OS detection and service identification may be incomplete or inaccurate.
+- Web crawling is limited to 10 pages by default and stays within the target hostname.
+- Directory enumeration is optional and disabled in the main workflow.
+- Security-header checks assess header presence and basic values, not the complete security quality of each policy.
+- SSL/TLS analysis gathers connection and certificate information; it is not a complete TLS audit.
+- Exposure and misconfiguration findings require manual verification.
+
+---
+
+## 🔐 Security & Responsible Usage
+
+EnumRecon is intended for educational purposes and authorized cybersecurity assessments.
+
+- Use the framework only on systems you own or have explicit permission to assess.
+- DNS queries, TCP scans, and HTTP requests may be logged by target infrastructure.
+- Do not use the framework for unauthorized scanning, disruption, exploitation, or access.
+- Treat results as reconnaissance findings and potential security indicators, not confirmed vulnerabilities.
+- Manually verify findings before drawing security conclusions.
+
+---
+
+## ⚠️ Disclaimer
+
+The developer is not responsible for unauthorized use or misuse of this tool. Users are responsible for ensuring they have appropriate permission before performing reconnaissance against any domain, network, IP address, or web application.
+
+---
 
 <div align="center">
 
-### DNSEnum – DNS INFORMATION GATHERING
+## 👨‍💻 Developer
 
-**Domain and IP-Based DNS Reconnaissance**
+### Karan Mondkar
 
-<table>
-  <tr>
-    <td align="center">
-      <b>INITIALIZE DNSEnum</b><br>
-      <sub>Accept target and configure DNS resolver</sub>
-    </td>
-  </tr>
-  <tr><td align="center">↓</td></tr>
-  <tr>
-    <td align="center">
-      <b>IDENTIFY TARGET TYPE</b><br>
-      <sub>Determine whether the target is a domain or an IP address</sub>
-    </td>
-  </tr>
-  <tr><td align="center">↓</td></tr>
-  <tr>
-    <td align="center">
-      <b>DOMAIN OR IP ENUMERATION</b><br>
-      <sub>Execute the appropriate DNS reconnaissance tasks</sub>
-    </td>
-  </tr>
-  <tr><td align="center">↓</td></tr>
-</table>
+**Cybersecurity | Ethical Hacking | Python**
 
-<table>
-  <tr>
-    <td align="center"><b>DOMAIN TARGET</b></td>
-    <td align="center"><b>IP TARGET</b></td>
-  </tr>
-  <tr>
-    <td align="center">
-      DNS Record Enumeration<br>
-      <sub>A, AAAA, CNAME, TXT, MX, NS, SOA, CAA</sub>
-    </td>
-    <td align="center">
-      Reverse DNS Lookup<br>
-      <sub>PTR records and IP version</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      Nameserver Enumeration<br>
-      <sub>IPv4, IPv6 and AA flag checks</sub>
-    </td>
-    <td align="center">
-      <sub>Domain-specific checks are skipped</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      DNS Zone Transfer<br>
-      <sub>AXFR testing</sub>
-    </td>
-    <td align="center">
-      <sub>Reverse DNS results collected</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      DNSSEC Analysis<br>
-      <sub>DNSSEC records and AD flag</sub>
-    </td>
-    <td align="center"><sub>—</sub></td>
-  </tr>
-</table>
+[![GitHub](https://img.shields.io/badge/GitHub-karan--mondkar-181717?logo=github)](https://github.com/karan-mondkar)
 
-<table>
-  <tr><td align="center">↓</td></tr>
-  <tr>
-    <td align="center">
-      <b>RESULT CONSOLIDATION</b><br>
-      <sub>Collect method outputs and execution status</sub>
-    </td>
-  </tr>
-  <tr><td align="center">↓</td></tr>
-  <tr>
-    <td align="center">
-      <b>RETURN DNS ENUMERATION RESULTS</b><br>
-      <sub>Structured dictionary returned to the main EnumRecon application</sub>
-    </td>
-  </tr>
-</table>
+**EnumRecon – Automated Reconnaissance & Enumeration Framework**
+
+⭐ If you find this project useful, consider exploring the repository!
 
 </div>
-
-## 9. Error Handling
-
-The module handles common DNS-related exceptions using the `dnspython` exception classes.
-
-| Exception | Description |
-|---|---|
-| `dns.resolver.NoAnswer` | No requested DNS records were returned. |
-| `dns.resolver.NXDOMAIN` | The queried domain does not exist. |
-| `dns.resolver.NoNameservers` | No usable DNS nameservers were available. |
-| `dns.resolver.LifetimeTimeout` | The DNS query exceeded its configured lifetime. |
-| `dns.exception.DNSException` | General DNS-related error. |
-| `OSError` | Operating-system or network-level error during direct communication. |
-| `ValueError` | Invalid IP address or an incompatible target type. |
-
-Each enumeration method handles relevant errors and returns the information it could collect.
-
-## 10. Important Limitations
-
-- DNS responses depend on the configured resolver and network connectivity.
-- Some DNS records may not be publicly accessible.
-- DNS zone discovery may fail for certain domain configurations.
-- Nameserver authoritative checks depend on direct DNS communication.
-- AXFR testing may fail because of firewall rules, network restrictions, or nameserver configuration.
-- DNSSEC record presence does not establish complete cryptographic validation.
-- The AD flag depends on the behavior and trustworthiness of the configured resolver.
-- Reverse DNS results are only available when PTR records have been configured.
-
-## 11. Responsible Use
-
-DNSEnum is intended for authorized security assessments, educational labs, and reconnaissance of systems for which permission has been granted.
-
-DNS zone transfer testing should only be performed against authorized targets. Do not use the module to access or collect information from systems without appropriate authorization.
-
-## 12. Conclusion
-
-The `DNSEnum` module provides the DNS information-gathering component of EnumRecon. It combines DNS record enumeration, nameserver analysis, reverse DNS lookup, zone transfer testing, and DNSSEC-related checks into a single modular workflow.
-
-By returning structured results, DNSEnum allows the main EnumRecon application to consolidate DNS findings with subdomain discovery, network scanning, and web enumeration results for automated reporting.
