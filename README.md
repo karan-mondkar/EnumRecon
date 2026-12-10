@@ -1,11 +1,25 @@
 # EnumRecon – Automated Reconnaissance Framework
 
 <p align="center">
+  <img src="EnumRecon%20profile%20picture.png" alt="EnumRecon Logo" width="250">
+</p>
+
+<h3 align="center">Automated Reconnaissance Framework</h3>
+
+<p align="center">
+  A Python-based framework for automated cybersecurity reconnaissance and information gathering.
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Python-3.x-blue?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey" alt="Platform">
   <img src="https://img.shields.io/badge/Focus-Cybersecurity-red" alt="Cybersecurity">
-  <img src="https://img.shields.io/badge/Status-Active%20Development-orange" alt="Status">
+  <img src="https://img.shields.io/badge/License-Apache%202.0-green" alt="License">
 </p>
+
+---
+
+## About EnumRecon
 
 **EnumRecon** is a Python-based cybersecurity reconnaissance framework designed to automate information gathering and enumeration during authorized security assessments and penetration testing.
 
@@ -19,7 +33,10 @@ The framework combines DNS enumeration, subdomain discovery, network scanning, s
 
 - [Features](#features)
 - [Project Architecture](#project-architecture)
+- [System Workflow](#enumrecon--system-workflow)
+- [Workflow Diagram](#workflow-diagram)
 - [Technologies Used](#technologies-used)
+- [Project Structure](#project-structure)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -28,7 +45,7 @@ The framework combines DNS enumeration, subdomain discovery, network scanning, s
 - [Security and Responsible Usage](#security-and-responsible-usage)
 - [Limitations](#limitations)
 - [Future Improvements](#future-improvements)
-- [Project Purpose](#project-purpose)
+- [License](#license)
 
 ---
 
@@ -96,16 +113,84 @@ EnumRecon is organized into independent modules that work together to perform re
 | **WebEnum** | Performs web application reconnaissance and enumeration. |
 | **Report Generator** | Generates a PDF report from collected results. |
 
-### Workflow
+---
 
-1. Target configuration and validation.
-2. Environment and dependency verification.
-3. DNS enumeration.
-4. Subdomain enumeration (for domain targets).
-5. Nmap scanning and service enumeration.
-6. Web application enumeration.
-7. Consolidation of collected results.
-8. Automated PDF report generation.
+## EnumRecon – System Workflow
+
+### ENUMRECON – AUTOMATED RECONNAISSANCE FRAMEWORK
+
+**Automated Information Gathering & Security Assessment**
+
+| Workflow Stage | Description |
+|---|---|
+| **ENVIRONMENT & REQUIREMENTS CHECK** | Verifies Python dependencies, required wordlists, supporting files, and Nmap availability. |
+| ↓ | |
+| **TARGET INPUT & VALIDATION** | Accepts a domain, website URL, IPv4 address, or IPv6 address and validates the target. |
+| ↓ | |
+| **DNS ENUMERATION – DNSEnum** | Collects DNS records, nameserver information, reverse DNS details, zone transfer results, and DNSSEC-related information. |
+| ↓ | |
+| **SUBDOMAIN DISCOVERY – SubdomainEnum** | Discovers subdomains using search engines, Certificate Transparency, DNS brute-forcing, and permutations. Runs for domain targets. |
+| ↓ | |
+| **NETWORK SCANNING – NmapScanner** | Performs TCP port scanning, service detection, OS detection, and selected NSE script scanning. |
+| ↓ | |
+| **WEB APPLICATION ENUMERATION – WebEnum** | Examines HTTP headers, technologies, security headers, website links, forms, SSL/TLS information, and potential exposures. |
+| ↓ | |
+| **RESULT CONSOLIDATION** | Collects and organizes the results returned by the reconnaissance modules. |
+| ↓ | |
+| **AUTOMATED PDF REPORT GENERATION** | Uses ReportLab to generate a consolidated PDF report containing the reconnaissance findings. |
+
+### Core Modules
+
+| **DNSEnum** | **SubdomainEnum** |
+|---|---|
+| DNS information gathering | Subdomain discovery |
+
+| **NmapScanner** | **WebEnum** |
+|---|---|
+| Network and service scanning | Web application enumeration |
+
+### Final Output
+
+| **Terminal Execution Summary** | **Consolidated PDF Report** |
+|---|---|
+| Module execution results | Structured reconnaissance findings |
+
+### Why Modular Reconnaissance?
+
+EnumRecon separates reconnaissance into dedicated modules, each responsible for a specific information-gathering task. The main program coordinates their execution and consolidates the collected results into a single PDF report.
+
+This modular approach makes the framework easier to understand, maintain, extend, and improve.
+
+---
+
+## Workflow Diagram
+
+The following diagram illustrates how the different components of EnumRecon interact during the reconnaissance process.
+
+```mermaid
+flowchart TD
+    A["Start EnumRecon"] --> B["Environment & Requirements Check"]
+    B --> C["Target Input & Validation"]
+    C --> D["DNS Enumeration - DNSEnum"]
+    D --> E{"Is target a domain?"}
+    E -->|Yes| F["Subdomain Discovery - SubdomainEnum"]
+    E -->|No| G["Nmap Scanning - NmapScanner"]
+    F --> G
+    G --> H["Web Enumeration - WebEnum"]
+    H --> I["Result Consolidation"]
+    I --> J["Automated PDF Report Generation"]
+    J --> K["Final Results"]
+
+    classDef start fill:#123047,stroke:#00d4ff,color:#ffffff
+    classDef process fill:#172b45,stroke:#168cff,color:#ffffff
+    classDef decision fill:#49316b,stroke:#bb86fc,color:#ffffff
+    classDef output fill:#124c3b,stroke:#36d399,color:#ffffff
+
+    class A start
+    class B,C,D,F,G,H,I process
+    class E decision
+    class J,K output
+```
 
 ---
 
@@ -122,6 +207,43 @@ EnumRecon is organized into independent modules that work together to perform re
 | Socket | Network and TLS connections |
 | SSL | SSL/TLS certificate analysis |
 | XML ElementTree | Nmap XML and sitemap parsing |
+
+---
+
+## Project Structure
+
+The EnumRecon repository contains the main reconnaissance framework, PDF report generator, supporting wordlists, and project documentation.
+
+```text
+EnumRecon/
+│
+├── enum_recon_main.py       # Main application and reconnaissance modules
+├── report_generator.py     # PDF report generation
+│
+├── subdomains.txt          # Subdomain enumeration wordlist
+├── web_wordlist.txt        # Web directory enumeration wordlist
+│
+├── EnumRecon profile picture.png  # Project logo
+│
+├── README.md               # Project documentation
+├── LICENSE                 # Apache License 2.0
+├── .gitignore              # Git ignored files
+└── .gitattributes          # Git file handling configuration
+```
+
+### Important Files
+
+| File | Description |
+|---|---|
+| `enum_recon_main.py` | Main entry point containing the reconnaissance workflow and core modules. |
+| `report_generator.py` | Generates consolidated PDF reports. |
+| `subdomains.txt` | Provides words for DNS-based subdomain discovery. |
+| `web_wordlist.txt` | Provides paths for web directory and file enumeration. |
+| `EnumRecon profile picture.png` | Project logo displayed in the README. |
+| `README.md` | Contains project information, features, installation, and usage instructions. |
+| `LICENSE` | Defines the project's Apache License 2.0 terms. |
+| `.gitignore` | Specifies files and folders excluded from Git tracking. |
+| `.gitattributes` | Defines Git attributes for repository files. |
 
 ---
 
@@ -149,7 +271,7 @@ Before running EnumRecon, make sure you have:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/EnumRecon.git
+git clone https://github.com/karan-mondkar/EnumRecon.git
 ```
 
 ### 2. Navigate to the Project Directory
@@ -213,7 +335,7 @@ The environment checker verifies the required Python libraries, wordlists, and N
 
 ## Usage
 
-Start EnumRecon using your main Python entry-point file:
+Start EnumRecon using the main Python entry-point file.
 
 **Windows:**
 
@@ -226,8 +348,6 @@ python enum_recon_main.py
 ```bash
 python3 enum_recon_main.py
 ```
-
-Replace `enum_recon_main.py` with the actual filename of your main Python script.
 
 ### Enter a Target
 
@@ -335,16 +455,16 @@ Potential areas for further development include:
 
 ---
 
-## Project Purpose
+## License
 
-EnumRecon was developed to bring multiple reconnaissance and enumeration techniques together in one Python-based framework.
+This project is licensed under the **Apache License 2.0**.
 
-The project focuses on simplifying information gathering, reducing repetitive manual work, and providing a structured approach to understanding a target's external attack surface.
-
-It also serves as a practical learning project for exploring Python development, network security, DNS, Nmap, HTTP protocols, and web application reconnaissance.
+See the [LICENSE](LICENSE) file for more information.
 
 ---
 
 <p align="center">
-  <b>Developed with Python | Cybersecurity | Network Reconnaissance | Web Enumeration</b>
+  <b>EnumRecon</b><br>
+  Automated Reconnaissance Framework<br><br>
+  Developed with Python | Cybersecurity | Network Reconnaissance
 </p>
