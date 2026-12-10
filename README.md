@@ -2,6 +2,7 @@
 <div align="center">
   <img src="EnumRecon%20profile%20picture.png" alt="EnumRecon Logo" width="250">
 </div>
+
 ## 1. Overview
 
 `DNSEnum` is one of the core reconnaissance modules of the EnumRecon framework. It performs DNS information gathering and analysis against a specified domain or IP address.
