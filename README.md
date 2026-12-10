@@ -1,5 +1,7 @@
 # DNSEnum – DNS Enumeration Module
-
+<div align="center">
+  <img src="EnumRecon%20profile%20picture.png" alt="EnumRecon Logo" width="250">
+</div>
 ## 1. Overview
 
 `DNSEnum` is one of the core reconnaissance modules of the EnumRecon framework. It performs DNS information gathering and analysis against a specified domain or IP address.
@@ -40,6 +42,7 @@ pip install dnspython
 The `ipaddress` module is included in the Python standard library.
 
 ## 4. Class Initialization
+
 
 ### `DNSEnum(target)`
 
