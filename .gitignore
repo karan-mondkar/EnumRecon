@@ -8,6 +8,9 @@
 # Allow root-level text files
 !/*.txt
 
+# Allow png files
+!/*.png
+
 # Allow documentation and configuration
 !README.md
 !LICENSE
