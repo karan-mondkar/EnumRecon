@@ -3,16 +3,61 @@
 # ENUMRECON - ENVIRONMENT AND REQUIREMENTS CHECK
 # ==========================================================
 from urllib.parse import urlsplit
-from report_generator import generate_pdf_report
+import argparse
+import sys
+import shutil
+import subprocess
+import importlib.util
+from pathlib import Path
+def parse_arguments():
+
+    parser = argparse.ArgumentParser(
+        description="EnumRecon - Automated Reconnaissance Framework"
+    )
+    parser.add_argument(
+    "--directory-enum",
+    action="store_true",
+    help="Enable web directory and file enumeration"
+)
+
+    parser.add_argument(
+        "--subdomain",
+        metavar="FILE",
+        help="Custom wordlist for subdomain enumeration"
+    )
+
+    parser.add_argument(
+        "--web-wordlist",
+        metavar="FILE",
+        help="Custom wordlist for web directory enumeration"
+    )
+
+    return parser.parse_args()
 
 
-def environment_check():
+def resolve_wordlist_path(custom_path, default_name):
 
-    import sys
-    import shutil
-    import subprocess
-    import importlib.util
-    from pathlib import Path
+    BASE_DIR = Path(__file__).resolve().parent
+
+    if custom_path:
+
+        path = Path(custom_path).expanduser()
+
+        if not path.is_absolute():
+            path = Path.cwd() / path
+
+    else:
+
+        path = BASE_DIR / default_name
+
+    return path.resolve()
+
+
+
+def environment_check(
+    subdomain_wordlist,
+    web_wordlist,
+    directory_enum):    
 
     BASE_DIR = Path(__file__).resolve().parent
 
@@ -89,19 +134,35 @@ def environment_check():
     print("-" * 50)
 
     required_files = {
-        "Subdomain Wordlist": BASE_DIR / "subdomains.txt",
-        "Web Enumeration Wordlist": BASE_DIR / "web_wordlist.txt"
-    }
+    "Subdomain Wordlist": subdomain_wordlist
+}
+
+    if directory_enum:
+        required_files["Web Enumeration Wordlist"] = web_wordlist
 
     for file_name, file_path in required_files.items():
 
         if file_path.is_file():
             print(f"[+] {file_name}: Found")
             print(f"    Location: {file_path}")
+
         else:
             print(f"[!] {file_name}: Missing")
             print(f"    Expected: {file_path}")
             return False
+
+    for file_name, file_path in required_files.items():
+
+        if file_path.is_file():
+            print(f"[+] {file_name}: Found")
+            print(f"    Location: {file_path}")
+
+        else:
+            print(f"[!] {file_name}: Missing")
+            print(f"    Expected: {file_path}")
+            return False
+
+
 
     # ------------------------------------------------------
     # 3. EXTERNAL TOOL CHECK
@@ -171,6 +232,13 @@ def environment_check():
         print(f"\n[!] Library loading failed: {error}")
         return False
 
+
+    required_files = {
+    "Subdomain Wordlist": subdomain_wordlist
+}
+
+    if directory_enum:
+        required_files["Web Enumeration Wordlist"] = web_wordlist
     # ------------------------------------------------------
     # 5. FINAL STATUS
     # ------------------------------------------------------
@@ -187,6 +255,9 @@ def environment_check():
     print("\n[+] All environment checks passed!")
     print("[+] EnumRecon is ready to start.")
     print("=" * 60)
+
+
+
 
     return True
 
@@ -2973,15 +3044,27 @@ class WebEnum:
 
         for task_name, task_results in self.results.items():
 
-            if "error" in task_results:
+            if isinstance(task_results, dict) and "error" in task_results:
                 print(f"[!] {task_name}: FAILED")
             else:
                 print(f"[+] {task_name}: COMPLETED")
 
-        print(f"\n[+] Total Tasks: {len(tasks)}")
-        print(f"[+] Completed: {sum(1 for result in self.results.values() if 'error' not in result.values())}")
-        print(f"[+] Failed: {sum(1 for result in self.results.values() if 'error' in result)}")
 
+        print(f"\n[+] Total Tasks: {len(tasks)}")
+
+        completed = sum(
+    1 for result in self.results.values()
+            if isinstance(result, dict) and "error" not in result
+        )
+
+        failed = sum(
+            1 for result in self.results.values()
+            if isinstance(result, dict) and "error" in result
+        )
+
+        print(f"[+] Completed: {completed}")
+        print(f"[+] Failed: {failed}")
+        print(f"[+] Failed: {sum(1 for result in self.results.values() if isinstance(result, dict) and 'error' in result)}")
         print("\n" + "=" * 60)
         print("          WEB ENUMERATION COMPLETED")
         print("=" * 60)
@@ -3109,7 +3192,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-def main():
+
+def main(subdomain_wordlist, web_wordlist, directory_enum):
 
     banner()
 
@@ -3117,7 +3201,7 @@ def main():
 
     target = input("\nEnter Website URL or IP Address: ").strip()
     try:
-
+        
         result = validate_target(target)
 
     except ValueError as error:
@@ -3173,7 +3257,8 @@ def main():
 
         try:
 
-            subdomain_enum = SubdomainEnum(result["target"])
+
+            subdomain_enum = SubdomainEnum(result["target"],wordlist_path=subdomain_wordlist)
             all_results["Subdomains"] = subdomain_enum.run_all()
 
         except Exception as error:
@@ -3214,11 +3299,15 @@ def main():
     try:
 
         # Original input preserves the supplied HTTP/HTTPS URL.
-        web_enum = WebEnum(result["original"])
+        web_enum = WebEnum(
+    result["original"],
+    wordlist_path=web_wordlist
+)
+
 
         all_results["Web"] = web_enum.run_all(
-            include_directory_enum=False
-        )
+    include_directory_enum=directory_enum
+)
 
     except Exception as error:
 
@@ -3250,8 +3339,8 @@ def main():
     # --------------------------------------------------
 
     print("\n[+] Generating PDF Report...")
-
     try:
+        from report_generator import generate_pdf_report
 
         report_path = generate_pdf_report(
             all_results,
@@ -3261,14 +3350,36 @@ def main():
         print(f"[+] PDF Report Saved: {report_path}")
 
     except Exception as error:
-
         print(f"[!] PDF generation failed: {error}")
-
+    
+    
     return all_results
+
 
 if __name__ == "__main__":
 
-    if environment_check():
-        main()
+    args = parse_arguments()
+
+    subdomain_wordlist = resolve_wordlist_path(
+        args.subdomain,
+        "subdomains.txt"
+    )
+
+    web_wordlist = resolve_wordlist_path(
+        args.web_wordlist,
+        "web_wordlist.txt"
+    )
+
+    if environment_check(
+    subdomain_wordlist,
+    web_wordlist,
+    args.directory_enum):
+    
+        main(
+            subdomain_wordlist,
+            web_wordlist,
+            args.directory_enum
+        )
+
     else:
         raise SystemExit(1)
